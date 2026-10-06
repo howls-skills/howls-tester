@@ -2,6 +2,36 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [2.0.0] - 2026-10-07
+
+### Changed
+
+- Đổi tên skill theo vai (`<vai>-<chức năng>`), thư mục skill và đường dẫn `${CLAUDE_PLUGIN_ROOT}/skills/...` đổi theo:
+
+  | Cũ | Mới |
+  |---|---|
+  | `srs-checklist` | `tester-testcase` |
+  | `run-checklist` | `tester-run` |
+  | `bug-screenshot` | `tester-evidence` |
+  | `test-report` | `tester-report` |
+
+- Tester làm blackbox: bỏ đọc source code; tên bảng / cột cho case kiểm tra DB lấy từ design BA (`.howl/ba/design/<slug>.md`), thiếu thì ghi vào "Cần hỏi BA" (thay "Cần hỏi dev"); bỏ danh sách "Sai lệch code – SRS".
+- `tester-testcase`: nhận SRS gốc hoặc SRS của BA `.howl/ba/srs/<slug>.md`; thêm mức test `--level happy|normal|carefully` (mặc định `normal`, trước đây luôn viết đủ như `carefully`).
+- `tester-run`: ghi kết quả vào file ngay sau từng case; gom case Fail thành batch bug `.howl/tester/batches/bug-NN.md` (`Testcase_ID | Severity | Title | Steps | Expected | Actual | Evidence path | Status`) gửi PM.
+- `tester-evidence`: đường dẫn bằng chứng ghi vào cột Evidence path của batch bug.
+- `tester-report`: thêm trạng thái bug theo batch và kết luận nghiệm thu (Đạt / Đạt có điều kiện / Không đạt).
+- Mỗi skill đọc trước override dự án `.claude/skills/<skill>-x-*/SKILL.md` nếu có; luật trong override thắng.
+
+### Added
+
+- `tester-testcase audit <SRS> <file.xlsx>`: báo dòng SRS (acceptance, chuyển trạng thái, role × thao tác, quy tắc trường, thông báo, endpoint) chưa có case, mức block / should / nit (thay `ba-test-cases audit` của howls-ba).
+- `tester-run retest <fix-NN>`: đọc batch fix `.howl/dev/fixes/fix-NN.md`, chạy lại đúng các case, đánh `verified` / `reopened` trong batch bug.
+- Khoá `level` trong `.howls-tester.json`; mục 5 "Batch bug" trong `shared/conventions.md`.
+
+### Removed
+
+- Khoá `source_dir` và `stack` trong `.howls-tester.json` (chỉ dùng để đọc code).
+
 ## [1.1.0] - 2026-10-06
 
 ### Changed

@@ -1,9 +1,13 @@
 ---
-name: srs-checklist
-description: Viết checklist HOẶC test case kiểm thử (file Excel .xlsx) cho ứng dụng web và/hoặc API từ tài liệu SRS và/hoặc đặc tả API (OpenAPI, Postman collection) theo template cố định của tester, dùng cho nhiều dự án (cấu hình từng dự án ở .howls-tester.json). Dùng khi người dùng yêu cầu "viết checklist", "viết test case", "tạo checklist từ SRS", "viết checklist API", "viết test case API", "bổ sung checklist cho màn hình …", hoặc đưa file SRS (.pdf/.docx) / đặc tả API và muốn có checklist. Viết lần lượt theo từng control (web) hoặc từng endpoint (API), dùng bộ case chuẩn + thư viện TEST_common, có case kiểm tra DB. Cũng dùng khi người dùng trả lời các câu hỏi phân tích tài liệu (SRS) đã đặt ra — phải ghi câu hỏi + câu trả lời vào sheet Note của file checklist / test case.
+name: tester-testcase
+description: Vai Tester — viết checklist HOẶC test case kiểm thử blackbox (file Excel .xlsx) cho ứng dụng web và/hoặc API từ SRS (SRS gốc hoặc `.howl/ba/srs/<slug>.md` của BA) và/hoặc đặc tả API (OpenAPI, Postman), theo template cố định, theo mức test `happy` / `normal` / `carefully` (mặc định `level` trong .howls-tester.json, không có thì `normal`), không đọc source code; `audit` báo các dòng SRS chưa có case. Dùng khi người dùng hoặc PM yêu cầu "viết checklist", "viết test case", "tạo checklist từ SRS", "viết checklist API", "bổ sung checklist cho màn hình …", "kiểm tra độ phủ test case", hoặc đưa file SRS (.pdf/.docx/.md) / đặc tả API; cũng dùng khi người dùng trả lời câu hỏi phân tích tài liệu đã đặt ra — ghi câu hỏi + câu trả lời vào sheet Note. Lệnh `write <SRS> [--level happy|normal|carefully]` · `audit <SRS> <file.xlsx>`. Không dùng cho unit test (dev-implement), viết / sửa SRS hay thiết kế (ba-srs, ba-design), chạy test (tester-run).
 ---
 
 # Viết checklist / test case từ SRS
+
+Override dự án: có `.claude/skills/tester-testcase-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
+
+**Blackbox**: nguồn duy nhất là tài liệu — SRS gốc hoặc SRS của BA `.howl/ba/srs/<slug>.md`, đặc tả API, quyết định BA trong sheet Note; tên bảng / cột cho case kiểm tra DB lấy từ mục Data model của design BA `.howl/ba/design/<slug>.md`. **Không đọc source code.** Thiếu thông tin thì hỏi (qua PM khi có `pm-orchestrate`: lỗ hổng SRS → BA), không tự đoán.
 
 **Loại ứng dụng** theo `app_types` trong config: `web` → viết theo màn hình / control (mục 1–3b, như bên dưới); `api` → viết theo endpoint (mục 3c); dự án có cả hai → sheet web và sheet API trong cùng file hoặc file riêng, hỏi người dùng nếu chưa rõ. Các quy tắc chung (Note, quy tắc viết, kiểm tra DB, độ ưu tiên, sinh file) áp dụng cho cả hai.
 
@@ -39,7 +43,7 @@ Ví dụ, cùng một case:
 
 Mục tiêu: từ SRS, sinh file `<testlog_dir>/<Phân hệ>/<file_prefix>Checklist_<TenChucNang>.xlsx` giống hệt cách tester tự viết (bố cục, câu chữ, bộ case chuẩn, độ ưu tiên), nhưng **đầy đủ theo SRS, không trùng lặp, kết quả mong đợi kiểm chứng được**.
 
-Cấu hình dự án (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, và nếu có `stack`, `source_dir`, `db`, `api.spec`) đọc từ `.howls-tester.json` ở thư mục làm việc; thiếu thì hỏi một lần rồi ghi file. Schema: `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 1.
+Cấu hình dự án (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, và nếu có `level`, `db`, `api.spec`) đọc từ `.howls-tester.json` ở thư mục làm việc; thiếu thì hỏi một lần rồi ghi file. Schema: `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 1.
 
 Tài nguyên trong skill:
 - `references/bo-case-chuan.md` — **các bộ case chuẩn** phải dùng. Đọc file này trước khi viết.
@@ -49,12 +53,24 @@ Tài nguyên trong skill:
 
 ---
 
+## 0b. Mức test (`--level`, mặc định `level` trong `.howls-tester.json`, không có thì `normal`)
+
+| Mức | Bộ case viết |
+|---|---|
+| `happy` | §1 "Check giao diện"; mỗi control / nút / endpoint chỉ case **thành công với dữ liệu hợp lệ** (§2 "Nhập đầy đủ hợp lệ", xác nhận thành công ở §14–§16, §19 "dữ liệu hợp lệ"); mỗi chuyển trạng thái được phép 1 case; case kiểm tra DB khi thành công; màn thuộc quy trình: 1 luồng chính (tầng 3). |
+| `normal` | `happy` + toàn bộ bộ case chuẩn §1–§17, §19 theo kiểu control (validate, biên, thông báo lỗi nguyên văn SRS, ô không được phép của ma trận Trạng thái × Thao tác, phân quyền SRS có, DB khi thất bại / Hủy); mỗi nhánh quy trình 1 luồng. |
+| `carefully` | `normal` + thư viện `references/test-common.md` + nhóm hay bị quên §18 (dữ liệu biên, lịch sử, ảnh hưởng liên màn hình). |
+
+- Số § là mục của `references/bo-case-chuan.md`. Mức không đổi template, cách viết hay độ ưu tiên; chỉ đổi số case.
+- Mọi quy tắc "màn hình có gì mới viết cái đó" (mục 3) vẫn áp dụng ở mọi mức.
+- Bổ sung case cho file đã có theo mức cao hơn: chèn vào đúng nhóm H1 (mục 4), không tạo phần riêng.
+
 ## 1. Đọc SRS (và đặc tả API)
 
 1. PDF: đường dẫn có dấu tiếng Việt làm `pdftotext` lỗi → copy sang scratchpad với tên không dấu rồi chạy
    `pdftotext -layout -enc UTF-8 srs.pdf srs.txt`. Nếu bảng bị vỡ cột, đọc trực tiếp PDF bằng tool Read (theo trang).
 2. DOCX: giải nén `word/document.xml` (zipfile) và lấy text; hoặc đọc bản PDF nếu có.
-2b. Đặc tả API (`api.spec`: OpenAPI .yaml/.json, Postman collection): đọc trực tiếp; với mỗi endpoint ghi method, path, tham số path/query, body schema (trường, kiểu, bắt buộc, độ dài, enum), các mã response và body lỗi, yêu cầu xác thực / quyền. SRS và đặc tả khác nhau → SRS là chuẩn, ghi vào "Sai lệch".
+2b. Đặc tả API (`api.spec`: OpenAPI .yaml/.json, Postman collection): đọc trực tiếp; với mỗi endpoint ghi method, path, tham số path/query, body schema (trường, kiểu, bắt buộc, độ dài, enum), các mã response và body lỗi, yêu cầu xác thực / quyền. SRS và đặc tả khác nhau → SRS là chuẩn, đưa chỗ lệch vào "Câu hỏi cho BA".
 3. Với **mỗi màn hình** (mã dạng `XXX.01`, `XXX.02`…) ghi lại:
    - Tiền điều kiện, vai trò người dùng, menu truy cập.
    - Bảng mô tả trường: tên, kiểu điều khiển, độ dài, giá trị mặc định, bắt buộc, ràng buộc.
@@ -71,23 +87,23 @@ Tài nguyên trong skill:
    - **STT**: đánh số liên tục để người dùng trả lời theo số.
    - **Chức năng**: đường dẫn `Menu cha > Menu chức năng > Màn hình / chức năng con`, thêm control nếu cần (VD `… > Thêm mới > trường Mã đăng ký`). **Bắt buộc ghi kèm mục và số trang SRS** của chỗ đang hỏi, đặt trong ngoặc ở cuối (VD `(SRS II.2.5.1.6, tr. 150–153)`), để người đọc mở đúng trang. SRS dạng .docx: lấy số trang thật (Word COM trên Windows: `Paragraph.Range.Information(3)` trên các dòng tiêu đề; hoặc xuất PDF bằng `soffice --headless --convert-to pdf` rồi tra trang), không ước lượng.
    - **Mô tả thắc mắc**: hỏi cụ thể điều chưa rõ / mâu thuẫn trong SRS; trích hoặc nhắc lại câu SRS đang hỏi (dòng nào của bảng mô tả trường, ý nào) để người đọc biết nó nằm ở phần nào.
-   - **Hệ thống hiện tại**: hành vi đang thấy trên hệ thống hoặc trong code (ghi nguồn nếu từ code); không có thì **để trống**.
+   - **Hệ thống hiện tại**: hành vi đang thấy trên ứng dụng đang chạy (nếu đã xem); không có thì **để trống**.
    - **Đề xuất**: điều mình mong muốn hoặc cách hiểu cần BA xác nhận.
    Câu chưa có đáp án thì giữ lại trong bảng "Câu hỏi đang chờ" khi nhắc lại, không đổi STT.
    Câu nào người dùng **đã trả lời** thì ghi cả câu hỏi và câu trả lời vào **sheet Note** của file (mục 1b).
-5. **Code chỉ để tham khảo, SRS là chuẩn.** Có thể đọc source code (repo ở `source_dir`, công nghệ theo `stack` trong config — không giả định ngôn ngữ / framework nào) để lấy tên bảng / cột DB, API, thông báo mà SRS không ghi. Nhưng **mọi chỗ code khác SRS thì lấy SRS làm chuẩn**: kết quả mong đợi viết theo SRS, không sửa theo code (VD SRS 25MB, code 20MB → case vẫn là 25MB; SRS “Khởi tạo”, code “Nháp” → mong đợi “Khởi tạo”). Chỗ lệch là lỗi tiềm năng, ghi vào danh sách "Sai lệch code – SRS". Thứ tự ưu tiên: **quyết định BA > SRS > code**. Code chỉ được dùng để **bổ sung** chỗ SRS không nói tới (tên bảng, cột, API); những chỗ đó ghi rõ nguồn "theo code".
+5. **Không đọc code, SRS là chuẩn.** Thứ tự ưu tiên: **quyết định BA (Note) > SRS > design BA**. Tên bảng / cột DB, endpoint mà SRS không ghi lấy từ design BA (`.howl/ba/design/<slug>.md`, mục Data model / API contract), ghi nguồn "theo design"; design cũng không có → ghi `<bảng>.<cột>` và đưa vào danh sách "Cần hỏi BA". Kết quả mong đợi luôn theo SRS, không theo hành vi hệ thống đang chạy.
 
 ## 1b. Ghi câu hỏi – câu trả lời vào sheet Note (bắt buộc)
 
-Mỗi khi Claude **đặt câu hỏi về phân tích tài liệu** và người dùng **trả lời**, phải ghi cả câu hỏi lẫn câu trả lời vào **sheet `Note`** của file checklist / test case. Sheet Note là nơi lưu chính thức các quyết định nghiệp vụ của file đó (skill `run-checklist` đọc lại sheet này khi chạy test).
+Mỗi khi Claude **đặt câu hỏi về phân tích tài liệu** và người dùng **trả lời**, phải ghi cả câu hỏi lẫn câu trả lời vào **sheet `Note`** của file checklist / test case. Sheet Note là nơi lưu chính thức các quyết định nghiệp vụ của file đó (skill `tester-run` đọc lại sheet này khi chạy test).
 
 **Áp dụng cho** mọi câu hỏi phân tích tài liệu đã có câu trả lời:
 - câu hỏi cho BA / người dùng về điểm SRS mơ hồ, mâu thuẫn, SRS không nói tới (bảng ở mục 1.4);
-- câu hỏi "Cần hỏi dev" (tên bảng / cột DB…) đã có đáp án;
-- câu hỏi luồng nghiệp vụ của case mà SRS không mô tả, hỏi trong lúc chạy test (skill `run-checklist` mục 3);
+- câu hỏi "Cần hỏi BA" (tên bảng / cột DB…) đã có đáp án;
+- câu hỏi luồng nghiệp vụ của case mà SRS không mô tả, hỏi trong lúc chạy test (skill `tester-run` mục 3);
 - câu trả lời đến ở **phiên làm việc sau** (câu hỏi đang chờ từ trước) cũng ghi như vậy.
 
-Câu **chưa được trả lời thì không ghi** vào Note, vẫn nằm trong bảng "Câu hỏi đang chờ". Điểm lệch code – SRS không phải câu hỏi (mặc định theo SRS) nên không ghi, trừ khi người dùng có trả lời riêng về điểm đó.
+Câu **chưa được trả lời thì không ghi** vào Note, vẫn nằm trong bảng "Câu hỏi đang chờ".
 
 **Bảng trong sheet Note** (tiêu đề `CÂU HỎI PHÂN TÍCH TÀI LIỆU – TRẢ LỜI`, đặt bên dưới các ghi chú tester đã viết):
 
@@ -125,7 +141,7 @@ Câu **chưa được trả lời thì không ghi** vào Note, vẫn nằm trong
 ]
 ```
 
-3. Chạy: `python "${CLAUDE_PLUGIN_ROOT}/skills/srs-checklist/scripts/ghi_note.py" qa.json`. Đọc lại các câu đã ghi: `python "${CLAUDE_PLUGIN_ROOT}/skills/srs-checklist/scripts/ghi_note.py" --doc <file.xlsx>`.
+3. Chạy: `python "${CLAUDE_PLUGIN_ROOT}/skills/tester-testcase/scripts/ghi_note.py" qa.json`. Đọc lại các câu đã ghi: `python "${CLAUDE_PLUGIN_ROOT}/skills/tester-testcase/scripts/ghi_note.py" --doc <file.xlsx>`.
 4. Script sửa trực tiếp XML của sheet Note: **giữ nguyên ảnh, công thức, ghi chú cũ**, sao lưu `.bak` trước khi ghi (quy tắc xlsx: `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 2). Nhắc người dùng **đóng file trong Excel** trước khi ghi; script báo lỗi nếu file đang mở.
 5. Người dùng **đổi câu trả lời** của câu đã ghi: chạy lại với đúng `chuc_nang` + `cau_hoi` cũ và `tra_loi` mới. Script cập nhật đúng dòng đó, không thêm dòng trùng. Nhớ sửa lại các case liên quan.
 6. Báo lại người dùng: đã ghi bao nhiêu câu vào Note của file nào.
@@ -207,7 +223,7 @@ Hướng dẫn cho từng tầng (khi áp dụng):
 **Kết quả mong đợi (cột F)**
 - Viết thành dòng gạch đầu dòng `- `, mỗi ý một dòng.
 - Thông báo / toast / tiêu đề popup chép **nguyên văn SRS**, đặt trong `“ ”`; dùng placeholder `<mã>`, `<Tên trường>`, `<n>` giống SRS.
-- Nguồn của kết quả mong đợi là **SRS** (và quyết định BA), không phải code hay hành vi thực tế trên hệ thống. Code / hệ thống khác SRS thì vẫn viết theo SRS (xem mục 1.5).
+- Nguồn của kết quả mong đợi là **SRS** (và quyết định BA), không phải hành vi thực tế trên hệ thống. Hệ thống khác SRS thì vẫn viết theo SRS (xem mục 1.5).
 - Phải **kiểm chứng được**: không viết chung chung "Hiển thị đúng dữ liệu", "Hoạt động bình thường". Ghi rõ nguồn (bảng/cột trong DB), định dạng, cách tính.
 - Tìm kiếm theo từ khóa trong SRS là "tìm theo mã hoặc tên" → hiểu là **chứa** (không viết "từ trái qua phải", không tách "tương đối / chính xác" nếu SRS không phân biệt).
 - Case maxlength không ghi số ký tự của trường (tester tra SRS khi test).
@@ -228,7 +244,7 @@ Hướng dẫn cho từng tầng (khi áp dụng):
   - Xoá: xoá cứng hay xoá mềm (cờ xoá) theo SRS, dữ liệu ở bảng liên quan được xử lý đúng;
   - Thất bại / Hủy / Đóng popup: **DB không thay đổi**, không sinh bản ghi rác.
 - **Case hiển thị dữ liệu** (màn danh sách, màn xem, "Validate Dữ liệu", dữ liệu trong lưới / popup / lịch sử): kết quả mong đợi ghi đúng câu `- Hiển thị đúng dữ liệu (DB bổ sung sau khi test)`. **Không** ghi tên bảng / cột (VD không viết `Hiển thị đúng CA_ACTIVITY.PURPOSE (giữ xuống dòng)`). Nếu SRS có quy tắc hiển thị riêng (định dạng dd/mm/yyyy, cách tính, không có giá trị thì hiển thị gì) thì thêm một dòng `- ` nêu quy tắc đó, không kèm tên cột.
-- Tên bảng / cột chỉ dùng trong case **Kiểm tra dữ liệu lưu trong DB** (thao tác thay đổi dữ liệu). Chưa biết tên bảng / cột thì ghi `<bảng>.<cột>` và đưa vào danh sách "Cần hỏi dev". Không bỏ case.
+- Tên bảng / cột chỉ dùng trong case **Kiểm tra dữ liệu lưu trong DB** (thao tác thay đổi dữ liệu). Chưa biết tên bảng / cột thì ghi `<bảng>.<cột>` và đưa vào danh sách "Cần hỏi BA". Không bỏ case.
 - Độ ưu tiên: High.
 
 **Độ ưu tiên (cột I)** — mọi case đều phải có:
@@ -276,7 +292,7 @@ Template cố định (sheet, cột, công thức, định dạng): xem `referen
 
    Câu hỏi phân tích tài liệu đã được trả lời: thêm khoá `"qa"` cùng cấp với `"sheets"`, là danh sách object như trong `qa.json` ở mục 1b (`chuc_nang`, `cau_hoi`, `he_thong`, `de_xuat`, `tra_loi`, `ngay`, `case`). Script ghi các câu này vào sheet Note ngay khi sinh file.
 
-2. Chạy: `python "${CLAUDE_PLUGIN_ROOT}/skills/srs-checklist/scripts/build_checklist.py" spec.json`
+2. Chạy: `python "${CLAUDE_PLUGIN_ROOT}/skills/tester-testcase/scripts/build_checklist.py" spec.json`
 3. Script tự làm: mã TC cột A, công thức "Kết quả hiện tại" cột Q, bảng thống kê Pass/Fail/Untested/N/A theo High/Medium/Low (cùng một vùng `12:718`), dropdown kết quả/ưu tiên, bảng "Báo cáo kiểm thử", danh sách sheet có link ở "Tổng quan".
 4. **Không ghi đè** file checklist đã có. Nếu file đích tồn tại → đặt tên `_v<n+1>` hoặc hỏi người dùng.
 5. Sửa **checklist có sẵn** (có thể chứa ảnh): theo quy tắc xlsx ở `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 2.
@@ -292,7 +308,8 @@ Template cố định (sheet, cột, công thức, định dạng): xem `referen
 - [ ] Các nhóm Phân quyền, Ảnh hưởng liên màn hình, Lịch sử xử lý **chỉ có khi màn hình có** chức năng đó; không có nhóm/case nào cho chức năng màn hình không có.
 - [ ] (Màn có trạng thái) mọi ô của ma trận Trạng thái × Thao tác đều có case; (màn thuộc quy trình) mỗi nhánh quy trình màn tham gia có ít nhất 1 luồng.
 - [ ] Mọi control làm thay đổi dữ liệu đều có case kiểm tra DB (cả khi thành công lẫn khi thất bại / Hủy).
-- [ ] Không có kết quả mong đợi nào lấy theo code / hệ thống thay cho SRS; mọi chỗ lệch đã vào danh sách "Sai lệch code – SRS".
+- [ ] Không có kết quả mong đợi nào lấy theo hành vi hệ thống thay cho SRS; không có case nào dựa vào đọc code.
+- [ ] Bộ case đúng mức test đã chọn (mục 0b): `happy` không lẫn case validate, `carefully` có đủ phần bổ sung.
 - [ ] Không có case thiếu ưu tiên, thiếu tên, trùng kết quả.
 - [ ] Checklist: cột D trống ở mọi case. Test case: mọi case có các bước đánh số; web: bước 1 là đường đi tới màn hình; API: có method, URL, header, body.
 - [ ] (API) Mỗi endpoint trong đặc tả / SRS có nhóm H1 riêng, đủ case xác thực, phân quyền, validate, not found và kiểm tra DB khi làm thay đổi dữ liệu.
@@ -304,17 +321,46 @@ Trả lời ngắn gọn bằng tiếng Việt:
 - Loại tài liệu (checklist / test case), đường dẫn file, số sheet, số case theo từng sheet (High/Medium/Low).
 - **Câu hỏi cho BA**: các điểm SRS mơ hồ/mâu thuẫn, trình bày theo **bảng 5 cột** ở mục 1.4 (STT | Chức năng | Mô tả thắc mắc | Hệ thống hiện tại | Đề xuất), nêu case bị ảnh hưởng trong cột Mô tả thắc mắc.
 - **Đã ghi vào sheet Note**: số câu hỏi – trả lời đã ghi / cập nhật, ở file nào (mục 1b).
-- **Cần hỏi dev**: các bảng / cột DB còn để `<bảng>.<cột>`, kèm case liên quan.
-- **Sai lệch code – SRS** (nếu có đọc code): mỗi điểm ghi SRS nói gì, code làm gì, case theo SRS nào sẽ bắt được. Đây là lỗi tiềm năng khi test, không phải lý do để sửa checklist theo code.
+- **Cần hỏi BA**: các bảng / cột DB còn để `<bảng>.<cột>` (design chưa có), kèm case liên quan.
+- Mức test đã dùng (`happy` / `normal` / `carefully`).
 - Các giả định đã dùng (nếu có).
+
+## 7b. `audit`: kiểm tra độ phủ (không sửa file)
+
+1. Đầu vào: SRS (gốc hoặc `.howl/ba/srs/<slug>.md`) + file checklist / test case. Liệt kê case từng sheet bằng `python "${CLAUDE_PLUGIN_ROOT}/shared/testcase_id.py" <file.xlsx> "<Tên sheet>"`; đọc cột "Kết quả mong đợi" bằng openpyxl `read_only` (tìm cột theo tiêu đề).
+2. Độ phủ = mỗi dòng của SRS sau có ≥ 1 case, theo mức test của file: acceptance, chuyển trạng thái, ô role × thao tác (✓ và — có ý nghĩa), quy tắc trường (bắt buộc, độ dài, duy nhất), câu thông báo nguyên văn, endpoint + mã lỗi.
+3. Báo thêm: case không còn nguồn trong SRS (SRS đã đổi), kết quả mong đợi chung chung không kiểm chứng được.
+4. Mức: `block` = acceptance chưa có case · `should` = chuyển trạng thái / role × thao tác / quy tắc trường / thông báo / endpoint chưa có case · `nit` = case mất nguồn, mong đợi chung chung.
+
+```md
+### Findings — <file.xlsx> theo <SRS>
+
+#### block
+
+- <SRS §… dòng …>
+  - problem: chưa có case.
+  - fix: thêm case "<tên case>" vào nhóm [H1] <control>.
+
+#### should
+
+- …
+
+#### nit
+
+- …
+
+block N · should N · nit N
+```
+
+Sửa độ phủ: chạy lại phần viết (mục 1–6) để chèn case vào đúng nhóm H1, không tạo nhóm "bổ sung".
 
 ## 8. Cần thêm / sửa gì thì sửa ở đâu
 
 | Cần thêm / sửa | File (trong plugin) |
 |---|---|
-| Quy trình, phân tích SRS, chia sheet, bố cục, quy tắc viết, tự kiểm tra, báo cáo | `skills/srs-checklist/SKILL.md` đúng mục |
-| Bộ case chuẩn cho một kiểu control | `skills/srs-checklist/references/bo-case-chuan.md` |
-| Case mẫu dùng chung (khi `TEST_common.xlsx` có bản mới) | chép đè `skills/srs-checklist/assets/TEST_common.xlsx`, cập nhật `references/test-common.md` |
+| Quy trình, phân tích SRS, mức test, chia sheet, bố cục, quy tắc viết, tự kiểm tra, báo cáo, audit | `skills/tester-testcase/SKILL.md` đúng mục |
+| Bộ case chuẩn cho một kiểu control | `skills/tester-testcase/references/bo-case-chuan.md` |
+| Case mẫu dùng chung (khi `TEST_common.xlsx` có bản mới) | chép đè `skills/tester-testcase/assets/TEST_common.xlsx`, cập nhật `references/test-common.md` |
 | Template Excel (cột, công thức, định dạng) | `scripts/build_checklist.py` (`TEMPLATE_B64` và công thức) + `references/template.md`, hai chỗ phải khớp |
 | Bảng câu hỏi – trả lời trong sheet Note | SKILL.md mục 1b + `scripts/ghi_note.py` (`COLS`, `TITLE`), hai chỗ phải khớp |
 | Cấu hình dự án, quy tắc xlsx, mở trình duyệt | `shared/conventions.md` |

@@ -1,9 +1,11 @@
 ---
-name: bug-screenshot
-description: Lưu bằng chứng lỗi khi test — web (Playwright) chụp ảnh khoanh khung đỏ vào vùng lỗi + ghi chú chữ đỏ ngay trên ảnh; API lưu request + response (mã HTTP, header đã che thông tin xác thực, body) ra file .txt/.json. File đặt tên theo Testcase_ID của case lỗi (VD XDS-12.png, XDS-12a/b/c.png, ADH-3.txt), lưu vào đúng folder Screenshots theo menu / nhóm API. Dùng khi đang chạy checklist/test case và gặp case Fail, khi người dùng nói "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "đánh dấu lỗi lên ảnh", "lưu bằng chứng lỗi API", "lưu response lỗi", hoặc cần thêm khoanh đỏ/ghi chú vào ảnh bug đã chụp.
+name: tester-evidence
+description: Vai Tester — lưu bằng chứng lỗi khi chạy test blackbox — web (Playwright) chụp ảnh khoanh khung đỏ vào vùng lỗi + ghi chú chữ đỏ ngay trên ảnh; API lưu request + response (mã HTTP, header đã che thông tin xác thực, body) ra file .txt/.json. File đặt tên theo Testcase_ID của case lỗi (VD XDS-12.png, XDS-12a/b/c.png, ADH-3.txt), lưu vào đúng folder Screenshots theo menu / nhóm API; đường dẫn ghi vào cột Evidence path của batch bug. Dùng khi đang chạy checklist/test case (tester-run) gặp case Fail hoặc retest vẫn Fail, khi người dùng nói "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "đánh dấu lỗi lên ảnh", "lưu bằng chứng lỗi API", "lưu response lỗi", hoặc cần thêm khoanh đỏ/ghi chú vào ảnh bug đã chụp. Không dùng cho chẩn đoán nguyên nhân hay log server (dev-bugfix), sự cố sau deploy (devops-monitor).
 ---
 
 # Bằng chứng lỗi: ảnh khoanh đỏ (web) / request + response (API)
+
+Override dự án: có `.claude/skills/tester-evidence-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
 
 Mọi bug phát hiện khi test đều phải có bằng chứng. Web: ảnh có **khung đỏ** bao quanh vùng thông tin lỗi + **ghi chú chữ đỏ** mô tả lỗi, đặt ngay cạnh khung. API: file request + response (mục 3b).
 
@@ -27,7 +29,7 @@ Thư mục gốc `testlog_dir` đọc từ `.howls-tester.json` ở thư mục l
 
 1. Tái hiện lỗi trên trang, giữ nguyên trạng thái lỗi (toast/thông báo biến mất nhanh → chụp ngay sau thao tác, có thể gộp thao tác + chụp trong cùng một lần `browser_run_code_unsafe`).
 2. Xác định vùng cần khoanh bằng `browser_snapshot` → chọn selector Playwright (`text=...`, `role=button[name="Lưu"]`, css, `xpath=...`).
-3. Đọc `${CLAUDE_PLUGIN_ROOT}/skills/bug-screenshot/scripts/annotate_overlay.js`, copy hàm vào tham số `code` của `mcp__playwright__browser_run_code_unsafe`, chỉ sửa khối **CẤU HÌNH**:
+3. Đọc `${CLAUDE_PLUGIN_ROOT}/skills/tester-evidence/scripts/annotate_overlay.js`, copy hàm vào tham số `code` của `mcp__playwright__browser_run_code_unsafe`, chỉ sửa khối **CẤU HÌNH**:
    - `OUT`: đường dẫn ảnh, tên file = Testcase_ID (mục 1).
    - `MARKS`: mỗi vùng lỗi một phần tử `{ selector, note }`, hoặc `{ box: {x,y,width,height}, note }` nếu không bắt được selector.
    - `FULL_PAGE: true` khi lỗi nằm ngoài khung nhìn (VD lưới dài).
@@ -37,7 +39,7 @@ Thư mục gốc `testlog_dir` đọc từ `.howls-tester.json` ở thư mục l
 ## 3. Ảnh đã chụp sẵn (chưa có khoanh đỏ)
 
 ```
-python "${CLAUDE_PLUGIN_ROOT}/skills/bug-screenshot/scripts/annotate_image.py" <ảnh gốc> <ảnh ra> --mark "x,y,rộng,cao|Ghi chú lỗi" [--mark ...]
+python "${CLAUDE_PLUGIN_ROOT}/skills/tester-evidence/scripts/annotate_image.py" <ảnh gốc> <ảnh ra> --mark "x,y,rộng,cao|Ghi chú lỗi" [--mark ...]
 ```
 Toạ độ tính theo pixel trên ảnh (xem ảnh bằng `Read` để ước lượng). Ảnh ra trùng ảnh gốc để ghi đè. Cần Pillow.
 
@@ -72,11 +74,11 @@ HTTP <mã> <mô tả>
 
 - Khoanh **đúng vùng thông tin lỗi** (ô nhập, thông báo/toast, ô trên lưới, nút, cột dữ liệu) — không khoanh cả trang hay cả form.
 - Lỗi liên quan nhiều chỗ (VD nhập ở form, sai ở lưới) → khoanh từng chỗ, mỗi chỗ một ghi chú.
-- Ghi chú ngắn gọn, tiếng Việt, theo mẫu: `Lỗi: <thực tế> — Mong đợi (SRS): <kết quả đúng>`. Mong đợi lấy theo SRS/BA (SRS là chuẩn, không theo code).
+- Ghi chú ngắn gọn, tiếng Việt, theo mẫu: `Lỗi: <thực tế> — Mong đợi (SRS): <kết quả đúng>`. Mong đợi lấy theo SRS/BA (SRS là chuẩn, không theo hành vi hệ thống).
 - Case chưa chắc là lỗi (cần BA xác nhận) → ghi chú bắt đầu bằng `Cần xác nhận:` thay vì `Lỗi:`.
 - Không để lộ mật khẩu/token trên ảnh; nếu có, khoanh tránh và che bằng `box` trống trước khi gửi.
 
 ## 5. Sau khi chụp
 
 - Ghi tên file bằng chứng (= Testcase_ID) vào ghi chú của case Fail. **Không điền cột Mã bug** — cột này để người dùng tự điền tay.
-- Báo cáo bug theo bảng 4 cột: **STT | Tên lỗi | Mô tả lỗi | Các bước thực hiện**, kèm tên file bằng chứng (Testcase_ID). Skill `test-report` tự gắn ảnh / file bằng chứng theo Testcase_ID khi sinh báo cáo.
+- Đường dẫn file bằng chứng (nhiều file cách nhau `, `) ghi vào cột **Evidence path** của dòng bug trong batch `.howl/tester/batches/bug-NN.md` (`shared/conventions.md` mục 5). Skill `tester-report` tự gắn ảnh / file bằng chứng theo Testcase_ID khi sinh báo cáo.

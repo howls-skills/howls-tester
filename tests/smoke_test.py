@@ -43,7 +43,7 @@ def spec(mode, out):
 
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="howls-tester-"))
-    build, note = S / "srs-checklist/scripts/build_checklist.py", S / "srs-checklist/scripts/ghi_note.py"
+    build, note = S / "tester-testcase/scripts/build_checklist.py", S / "tester-testcase/scripts/ghi_note.py"
 
     # 1. checklist
     ck = tmp / "Nhom" / "ABC_Testlog_Checklist_XemDS.xlsx"
@@ -105,7 +105,7 @@ def main():
     api = ck.parent / "Screenshots" / "API Danh mục"
     api.mkdir()
     (api / "XDS-2.txt").write_text("## Request\nGET /items\nAuthorization: ***\n", encoding="utf-8")
-    report = S / "test-report/scripts/build_report.py"
+    report = S / "tester-report/scripts/build_report.py"
     out = run(report, ck, "--config", tmp / "none.json").stdout
     md_files = sorted(ck.parent.glob("Report_XemDS_*.md"))
     assert len(md_files) == 1, (out, md_files)
@@ -130,7 +130,7 @@ def main():
         print("skip annotate_image (thiếu Pillow)")
     else:
         Image.new("RGB", (400, 200), "white").save(tmp / "in.png")
-        run(S / "bug-screenshot/scripts/annotate_image.py", tmp / "in.png", tmp / "out.png", "--mark", "10,10,100,30|Lỗi: thử")
+        run(S / "tester-evidence/scripts/annotate_image.py", tmp / "in.png", tmp / "out.png", "--mark", "10,10,100,30|Lỗi: thử")
         assert Image.open(tmp / "out.png").getpixel((10 - 6, 30)) != (255, 255, 255)
         print("ok  annotate_image")
 

@@ -1,6 +1,8 @@
 # Quy ước dùng chung của howls-tester
 
-Mọi skill trong plugin (`srs-checklist`, `run-checklist`, `bug-screenshot`, `test-report`) dùng chung các quy ước dưới đây. Skill chỉ link tới đây, không chép lại.
+Mọi skill trong plugin (`tester-testcase`, `tester-run`, `tester-evidence`, `tester-report`) dùng chung các quy ước dưới đây. Skill chỉ link tới đây, không chép lại.
+
+Tester làm **blackbox**: nguồn là SRS, đặc tả API, design BA (tên bảng / cột) và ứng dụng đang chạy; không đọc, không sửa source code.
 
 ## 1. File cấu hình dự án `.howls-tester.json`
 
@@ -8,19 +10,18 @@ Mọi skill trong plugin (`srs-checklist`, `run-checklist`, `bug-screenshot`, `t
 
 | Khoá | Bắt buộc | Ý nghĩa | Dùng ở |
 |---|---|---|---|
-| `project` | có | Tên dự án, ghi vào sheet Tổng quan và đầu báo cáo | srs-checklist, test-report |
-| `file_prefix` | có | Tiền tố tên file checklist / test case. File: `<file_prefix>Checklist_<TenChucNang>.xlsx` hoặc `<file_prefix>TestCase_<TenChucNang>.xlsx` | srs-checklist |
+| `project` | có | Tên dự án, ghi vào sheet Tổng quan và đầu báo cáo | tester-testcase, tester-report |
+| `file_prefix` | có | Tiền tố tên file checklist / test case. File: `<file_prefix>Checklist_<TenChucNang>.xlsx` hoặc `<file_prefix>TestCase_<TenChucNang>.xlsx` | tester-testcase |
 | `testlog_dir` | không | Thư mục gốc chứa checklist, ảnh lỗi, báo cáo, dấu `/`. **Mặc định `.howl/tester`** (tương đối với thư mục làm việc, cạnh `.howl/pm`, `.howl/ba`, `.howl/dev` của howls-team); chỉ khai báo khi muốn để chỗ khác. Bên trong chia theo `<Nhóm nghiệp vụ>/` | mọi skill |
-| `tester` | có | Tên tester: Người tạo, Người kiểm tra, cột Người test | srs-checklist, run-checklist, test-report |
+| `tester` | có | Tên tester: Người tạo, Người kiểm tra, cột Người test | tester-testcase, tester-run, tester-report |
 | `app_types` | có | Loại ứng dụng cần test: `["web"]`, `["api"]` hoặc `["web", "api"]` | mọi skill |
-| `stack` | không | Mô tả tự do công nghệ của dự án (ngôn ngữ, framework, DB…), VD `"Java Spring Boot, Oracle"`. Dùng khi đọc source để tìm tên bảng / cột / API; không giả định stack nào khác | srs-checklist, run-checklist |
-| `source_dir` | không | Đường dẫn repo source code (chỉ đọc để tham khảo, SRS vẫn là chuẩn) | srs-checklist, run-checklist |
-| `db` | không | `{ "type": "...", "query_hint": "..." }`: loại DB và cách truy vấn để kiểm tra dữ liệu (VD lệnh client, tên kết nối đã cấu hình sẵn). **Không** ghi mật khẩu | srs-checklist, run-checklist |
-| `api` | khi test API | `{ "base_url": "...", "auth": "...", "token_env": "...", "spec": "...", "tool": "..." }`: URL gốc; mô tả cách xác thực (VD `Bearer token`, `API key header X-Api-Key`); **tên biến môi trường** chứa token (không bao giờ ghi token); file đặc tả API (OpenAPI / Postman collection); công cụ gọi API dự án đang dùng (VD `newman`, `httpie`), bỏ trống thì dùng `curl` | srs-checklist, run-checklist, bug-screenshot |
-| `site_url` | khi test web | URL ứng dụng web cần test | run-checklist, bug-screenshot |
-| `auth_state` | không | File storage-state của Playwright để giữ phiên đăng nhập web (VD `.auth/state.json`) | run-checklist |
-| `tmp_dir` | không | Thư mục file tạm (script JS chạy bằng `browser_run_code_unsafe`…), mặc định `.playwright-mcp/tmp` | run-checklist, bug-screenshot |
-| `report_name` | không | Mẫu tên báo cáo, mặc định `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | test-report |
+| `level` | không | Mức test mặc định khi viết test case: `happy` (chỉ luồng thành công), `normal` (bộ case chuẩn), `carefully` (thêm thư viện TEST_common + nhóm hay bị quên). Mặc định `normal`; định nghĩa ở `tester-testcase` mục 0b | tester-testcase, tester-run |
+| `db` | không | `{ "type": "...", "query_hint": "..." }`: loại DB và cách truy vấn để kiểm tra dữ liệu (VD lệnh client, tên kết nối đã cấu hình sẵn). **Không** ghi mật khẩu | tester-testcase, tester-run |
+| `api` | khi test API | `{ "base_url": "...", "auth": "...", "token_env": "...", "spec": "...", "tool": "..." }`: URL gốc; mô tả cách xác thực (VD `Bearer token`, `API key header X-Api-Key`); **tên biến môi trường** chứa token (không bao giờ ghi token); file đặc tả API (OpenAPI / Postman collection); công cụ gọi API dự án đang dùng (VD `newman`, `httpie`), bỏ trống thì dùng `curl` | tester-testcase, tester-run, tester-evidence |
+| `site_url` | khi test web | URL ứng dụng web cần test | tester-run, tester-evidence |
+| `auth_state` | không | File storage-state của Playwright để giữ phiên đăng nhập web (VD `.auth/state.json`) | tester-run |
+| `tmp_dir` | không | Thư mục file tạm (script JS chạy bằng `browser_run_code_unsafe`…), mặc định `.playwright-mcp/tmp` | tester-run, tester-evidence |
+| `report_name` | không | Mẫu tên báo cáo, mặc định `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | tester-report |
 
 Ví dụ (giá trị minh hoạ, thay bằng của dự án):
 
@@ -30,8 +31,7 @@ Ví dụ (giá trị minh hoạ, thay bằng của dự án):
   "file_prefix": "ABC_Testlog_",
   "tester": "Nguyễn Văn A",
   "app_types": ["web", "api"],
-  "stack": "Ngôn ngữ / framework / DB của dự án",
-  "source_dir": "/Users/me/projects/abc/src",
+  "level": "normal",
   "db": { "type": "PostgreSQL", "query_hint": "psql -h localhost -U readonly abc" },
   "api": {
     "base_url": "https://api.example.com/v1",
@@ -85,3 +85,25 @@ File checklist / test case thường có ảnh (sheet "Giao diện", ảnh trong
 2. Công cụ: `api.tool` nếu dự án đã chọn; không có thì `curl` (`curl -sS -i -X <METHOD> <URL> -H ... --data-binary @body.json`) hoặc `python` `urllib.request`.
 3. Không in lệnh đã thay giá trị token ra màn hình; khi lưu request làm bằng chứng, thay header xác thực / cookie / API key bằng `***`.
 4. Endpoint làm thay đổi dữ liệu (POST/PUT/PATCH/DELETE) trên môi trường dùng chung: chỉ chạy khi người dùng cho phép, dữ liệu test dùng tiền tố `TESTCLAUDE` và dọn sau khi xong.
+
+## 5. Batch bug (`.howl/tester/batches/bug-NN.md`)
+
+Kênh bàn giao bug tester → PM → dev. Định dạng gốc ở pm-orchestrate (howls-pm) `references/handoff.md`; bảng dưới phải khớp đúng tên cột ở đó. Luôn ghi ở `.howl/tester/batches/` (không theo `testlog_dir`) để PM và dev tìm thấy. `tester-run` tạo và cập nhật; `tester-report` đọc.
+
+```markdown
+---
+batch: bug-NN
+created: yyyy-mm-dd
+checklist: <đường dẫn file .xlsx>
+---
+
+# Bug batch bug-NN
+
+| Testcase_ID | Severity | Title | Steps | Expected | Actual | Evidence path | Status |
+|---|---|---|---|---|---|---|---|
+| XDS-12 | major | <tên lỗi> | 1. …<br>2. … | <theo SRS §…> | <thực tế> | <đường dẫn ảnh / .txt> | open |
+```
+
+- Severity: `block` / `major` / `minor` (`tester-run` mục 5). Status: `open` → `fixed` (theo batch fix của dev) → `verified` / `reopened` (do tester ghi khi `retest`).
+- Batch fix trả lời nằm ở `.howl/dev/fixes/fix-NN.md` (dev ghi, tester chỉ đọc): `Testcase_ID | Root cause | Fix (files) | Regression unit test | Status (fixed)`.
+- Ô nhiều dòng dùng `<br>`; không ghi token, mật khẩu.

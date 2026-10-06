@@ -1,6 +1,6 @@
 # howls-tester
 
-Plugin Claude Code gồm **4 skill kiểm thử phần mềm** cho tester, dùng chung được cho nhiều dự án với ứng dụng **web và/hoặc API**, mọi ngôn ngữ / tech stack: viết checklist / test case Excel từ SRS hoặc đặc tả API, chạy test (web bằng Playwright, API bằng HTTP), lưu bằng chứng lỗi (ảnh khoanh đỏ, request + response), sinh báo cáo kết quả kiểm thử. Mọi thứ riêng của từng dự án (tên dự án, loại ứng dụng, stack, tiền tố file, thư mục Testlog, tester, URL web, base URL API, cách truy vấn DB) nằm trong file `.howls-tester.json` ở thư mục làm việc.
+Plugin Claude Code gồm **4 skill kiểm thử phần mềm** cho tester, dùng chung được cho nhiều dự án với ứng dụng **web và/hoặc API**, mọi ngôn ngữ / tech stack: viết checklist / test case Excel từ SRS hoặc đặc tả API, chạy test (web bằng Playwright, API bằng HTTP), lưu bằng chứng lỗi (ảnh khoanh đỏ, request + response), sinh báo cáo kết quả kiểm thử. Mọi thứ riêng của từng dự án (tên dự án, loại ứng dụng, stack, tiền tố file, tester, URL web, base URL API, cách truy vấn DB) nằm trong file `.howls-tester.json` ở thư mục làm việc. Đầu ra (checklist, bằng chứng lỗi, báo cáo) mặc định ghi vào `.howl/tester/` (đổi bằng khoá `testlog_dir`).
 
 ## Skill
 
@@ -35,7 +35,6 @@ Tạo `.howls-tester.json` ở thư mục làm việc của dự án (hoặc đ�
 {
   "project": "Hệ thống Quản lý ABC",
   "file_prefix": "ABC_Testlog_",
-  "testlog_dir": "/Users/me/projects/abc/Testlog",
   "tester": "Nguyễn Văn A",
   "app_types": ["web", "api"],
   "stack": "Ngôn ngữ / framework / DB của dự án",

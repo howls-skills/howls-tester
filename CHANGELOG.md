@@ -2,6 +2,12 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [1.1.0] - 2026-10-06
+
+### Changed
+
+- Đầu ra mặc định (checklist, bằng chứng lỗi, báo cáo) ghi vào `.howl/tester/` trong thư mục làm việc; `testlog_dir` thành khoá tuỳ chọn, chỉ cần khi muốn để chỗ khác (cấu hình cũ có `testlog_dir` vẫn chạy như trước).
+
 ## [1.0.0] - 2026-10-06
 
 ### Added

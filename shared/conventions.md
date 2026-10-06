@@ -10,7 +10,7 @@ Mọi skill trong plugin (`srs-checklist`, `run-checklist`, `bug-screenshot`, `t
 |---|---|---|---|
 | `project` | có | Tên dự án, ghi vào sheet Tổng quan và đầu báo cáo | srs-checklist, test-report |
 | `file_prefix` | có | Tiền tố tên file checklist / test case. File: `<file_prefix>Checklist_<TenChucNang>.xlsx` hoặc `<file_prefix>TestCase_<TenChucNang>.xlsx` | srs-checklist |
-| `testlog_dir` | có | Thư mục gốc chứa checklist, ảnh lỗi, báo cáo (đường dẫn tuyệt đối, dấu `/`). Bên trong chia theo `<Nhóm nghiệp vụ>/` | mọi skill |
+| `testlog_dir` | không | Thư mục gốc chứa checklist, ảnh lỗi, báo cáo, dấu `/`. **Mặc định `.howl/tester`** (tương đối với thư mục làm việc, cạnh `.howl/pm`, `.howl/ba`, `.howl/dev` của howls-team); chỉ khai báo khi muốn để chỗ khác. Bên trong chia theo `<Nhóm nghiệp vụ>/` | mọi skill |
 | `tester` | có | Tên tester: Người tạo, Người kiểm tra, cột Người test | srs-checklist, run-checklist, test-report |
 | `app_types` | có | Loại ứng dụng cần test: `["web"]`, `["api"]` hoặc `["web", "api"]` | mọi skill |
 | `stack` | không | Mô tả tự do công nghệ của dự án (ngôn ngữ, framework, DB…), VD `"Java Spring Boot, Oracle"`. Dùng khi đọc source để tìm tên bảng / cột / API; không giả định stack nào khác | srs-checklist, run-checklist |
@@ -28,7 +28,6 @@ Ví dụ (giá trị minh hoạ, thay bằng của dự án):
 {
   "project": "Hệ thống Quản lý ABC",
   "file_prefix": "ABC_Testlog_",
-  "testlog_dir": "/Users/me/projects/abc/Testlog",
   "tester": "Nguyễn Văn A",
   "app_types": ["web", "api"],
   "stack": "Ngôn ngữ / framework / DB của dự án",

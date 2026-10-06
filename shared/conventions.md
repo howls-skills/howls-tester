@@ -1,0 +1,88 @@
+# Quy ước dùng chung của howls-tester
+
+Mọi skill trong plugin (`srs-checklist`, `run-checklist`, `bug-screenshot`, `test-report`) dùng chung các quy ước dưới đây. Skill chỉ link tới đây, không chép lại.
+
+## 1. File cấu hình dự án `.howls-tester.json`
+
+Đặt ở **thư mục làm việc** của dự án (thư mục Claude Code đang mở). Mỗi dự án một file, nhờ vậy cùng một bộ skill dùng được cho nhiều dự án.
+
+| Khoá | Bắt buộc | Ý nghĩa | Dùng ở |
+|---|---|---|---|
+| `project` | có | Tên dự án, ghi vào sheet Tổng quan và đầu báo cáo | srs-checklist, test-report |
+| `file_prefix` | có | Tiền tố tên file checklist / test case. File: `<file_prefix>Checklist_<TenChucNang>.xlsx` hoặc `<file_prefix>TestCase_<TenChucNang>.xlsx` | srs-checklist |
+| `testlog_dir` | có | Thư mục gốc chứa checklist, ảnh lỗi, báo cáo (đường dẫn tuyệt đối, dấu `/`). Bên trong chia theo `<Nhóm nghiệp vụ>/` | mọi skill |
+| `tester` | có | Tên tester: Người tạo, Người kiểm tra, cột Người test | srs-checklist, run-checklist, test-report |
+| `app_types` | có | Loại ứng dụng cần test: `["web"]`, `["api"]` hoặc `["web", "api"]` | mọi skill |
+| `stack` | không | Mô tả tự do công nghệ của dự án (ngôn ngữ, framework, DB…), VD `"Java Spring Boot, Oracle"`. Dùng khi đọc source để tìm tên bảng / cột / API; không giả định stack nào khác | srs-checklist, run-checklist |
+| `source_dir` | không | Đường dẫn repo source code (chỉ đọc để tham khảo, SRS vẫn là chuẩn) | srs-checklist, run-checklist |
+| `db` | không | `{ "type": "...", "query_hint": "..." }`: loại DB và cách truy vấn để kiểm tra dữ liệu (VD lệnh client, tên kết nối đã cấu hình sẵn). **Không** ghi mật khẩu | srs-checklist, run-checklist |
+| `api` | khi test API | `{ "base_url": "...", "auth": "...", "token_env": "...", "spec": "...", "tool": "..." }`: URL gốc; mô tả cách xác thực (VD `Bearer token`, `API key header X-Api-Key`); **tên biến môi trường** chứa token (không bao giờ ghi token); file đặc tả API (OpenAPI / Postman collection); công cụ gọi API dự án đang dùng (VD `newman`, `httpie`), bỏ trống thì dùng `curl` | srs-checklist, run-checklist, bug-screenshot |
+| `site_url` | khi test web | URL ứng dụng web cần test | run-checklist, bug-screenshot |
+| `auth_state` | không | File storage-state của Playwright để giữ phiên đăng nhập web (VD `.auth/state.json`) | run-checklist |
+| `tmp_dir` | không | Thư mục file tạm (script JS chạy bằng `browser_run_code_unsafe`…), mặc định `.playwright-mcp/tmp` | run-checklist, bug-screenshot |
+| `report_name` | không | Mẫu tên báo cáo, mặc định `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | test-report |
+
+Ví dụ (giá trị minh hoạ, thay bằng của dự án):
+
+```json
+{
+  "project": "Hệ thống Quản lý ABC",
+  "file_prefix": "ABC_Testlog_",
+  "testlog_dir": "/Users/me/projects/abc/Testlog",
+  "tester": "Nguyễn Văn A",
+  "app_types": ["web", "api"],
+  "stack": "Ngôn ngữ / framework / DB của dự án",
+  "source_dir": "/Users/me/projects/abc/src",
+  "db": { "type": "PostgreSQL", "query_hint": "psql -h localhost -U readonly abc" },
+  "api": {
+    "base_url": "https://api.example.com/v1",
+    "auth": "Bearer token trong header Authorization",
+    "token_env": "ABC_API_TOKEN",
+    "spec": "docs/openapi.yaml",
+    "tool": ""
+  },
+  "site_url": "https://demo.example.com",
+  "auth_state": ".auth/state.json",
+  "tmp_dir": ".playwright-mcp/tmp",
+  "report_name": "Report_{feature}_{date}.md"
+}
+```
+
+**Cách skill dùng file này:**
+1. Đầu việc, đọc `.howls-tester.json` ở thư mục làm việc.
+2. Thiếu file, hoặc thiếu khoá cần cho bước đang làm → hỏi người dùng **một lần**, gom mọi khoá còn thiếu, rồi ghi (hoặc bổ sung) file. Không hỏi lại ở lần sau.
+3. Không ghi mật khẩu, token vào file này. Token API đọc từ biến môi trường có tên ở `api.token_env`; không in token ra màn hình, không ghi vào file bằng chứng hay báo cáo.
+4. Chỉ hỏi khoá liên quan tới `app_types` của dự án (dự án chỉ có API thì không hỏi `site_url`, `auth_state`).
+
+## 2. Sửa file .xlsx: không làm mất ảnh
+
+File checklist / test case thường có ảnh (sheet "Giao diện", ảnh trong sheet Note). openpyxl **làm mất ảnh** khi lưu lại.
+
+- File có ảnh (hoặc không chắc) → **không lưu lại bằng openpyxl**. Sửa trực tiếp XML của sheet trong gói .xlsx (như `ghi_note.py`), hoặc chỉ đọc.
+- Sao lưu `<file>.bak` trước khi sửa.
+- Nhắc người dùng **đóng file trong Excel** trước khi ghi; file đang mở thì dừng, báo người dùng.
+- File vừa sinh bằng `build_checklist.py` (chưa có ảnh) thì ghi bằng openpyxl được.
+- Cột A (Testcase_ID) và Q (Kết quả hiện tại) là công thức, file sinh bằng script không có giá trị cache → tra Testcase_ID bằng `${CLAUDE_PLUGIN_ROOT}/shared/testcase_id.py`, không đọc thẳng ô.
+- Tìm cột theo **tiêu đề** ở dòng header, không giả định vị trí cột.
+
+## 3. Mở trình duyệt (Playwright MCP, chỉ khi test web)
+
+1. Mở trình duyệt rồi **maximize cửa sổ** qua CDP bằng `browser_run_code_unsafe`:
+   ```js
+   async (page) => {
+     const s = await page.context().newCDPSession(page);
+     const { windowId } = await s.send('Browser.getWindowForTarget');
+     await s.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
+   }
+   ```
+2. Vào `site_url`. Bị chuyển sang trang đăng nhập → **dừng, để người dùng tự đăng nhập**; không hỏi, không lưu, không tự điền mật khẩu.
+3. Có `auth_state`: đăng nhập xong lưu phiên bằng `page.context().storageState({ path: '<auth_state>' })` để lần sau không phải đăng nhập lại.
+4. `browser_file_upload` chỉ nhận file nằm trong thư mục làm việc; file ngoài thư mục đó thì dùng `setInputFiles` trong `browser_run_code_unsafe`.
+5. File tạm có thông tin nhạy cảm (mật khẩu tài khoản test) đặt trong `tmp_dir`, **xoá ngay sau khi chạy xong**; không đặt thư mục làm việc (cwd) bên trong thư mục tạm, nếu không lệnh xoá sẽ bị chặn.
+
+## 4. Gọi API (khi test API)
+
+1. URL = `api.base_url` + path của endpoint. Header xác thực dựng theo `api.auth`, giá trị lấy từ biến môi trường `api.token_env` (VD `-H "Authorization: Bearer $ABC_API_TOKEN"`); biến chưa có → nhờ người dùng `export`, không hỏi giá trị token.
+2. Công cụ: `api.tool` nếu dự án đã chọn; không có thì `curl` (`curl -sS -i -X <METHOD> <URL> -H ... --data-binary @body.json`) hoặc `python` `urllib.request`.
+3. Không in lệnh đã thay giá trị token ra màn hình; khi lưu request làm bằng chứng, thay header xác thực / cookie / API key bằng `***`.
+4. Endpoint làm thay đổi dữ liệu (POST/PUT/PATCH/DELETE) trên môi trường dùng chung: chỉ chạy khi người dùng cho phép, dữ liệu test dùng tiền tố `TESTCLAUDE` và dọn sau khi xong.

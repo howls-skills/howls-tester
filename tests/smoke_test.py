@@ -1,0 +1,143 @@
+"""Smoke test howls-tester: chạy các script thật trên file mẫu trong thư mục tạm.
+
+    python tests/smoke_test.py
+
+Cần openpyxl; Pillow tuỳ chọn (bỏ qua bước annotate_image nếu thiếu).
+"""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import openpyxl
+
+ROOT = Path(__file__).resolve().parents[1]
+S = ROOT / "skills"
+sys.path.insert(0, str(ROOT / "shared"))
+from testcase_id import testcase_ids  # noqa: E402
+
+
+def run(script, *args, ok=True):
+    p = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
+    if ok:
+        assert p.returncode == 0, f"{script.name} lỗi:\n{p.stdout}\n{p.stderr}"
+    return p
+
+
+QA = {"chuc_nang": "Danh mục > Xem danh sách", "cau_hoi": "Sắp xếp theo tiêu chí nào?",
+      "he_thong": "", "de_xuat": "Mới nhất lên đầu", "tra_loi": "Theo đề xuất", "ngay": "01/10/2026", "case": "XDS-1"}
+
+
+def spec(mode, out):
+    case = lambda name, **kw: {"case": name, "expected": f"- {name} đúng", "priority": "High", **kw}  # noqa: E731
+    steps = {"steps": "1. Truy cập menu\n2. Nhấn [Lưu]"} if mode == "testcase" else {}
+    return {"mode": mode, "output": str(out), "project": "Dự án mẫu", "srs": "SRS.pdf",
+            "author": "Tester Mẫu", "date": "06/10/2026", "qa": [QA],
+            "sheets": [{"name": "Xem DS", "title": "Xem danh sách", "code": "XDS", "precondition": "Đăng nhập",
+                        "rows": [case("Check giao diện", **steps), {"h1": "Từ khóa"},
+                                 case("Nhập ký tự đặc biệt", **steps), case("Nhập khoảng trắng", **steps),
+                                 case("Nhập HTML", **steps)]}]}
+
+
+def main():
+    tmp = Path(tempfile.mkdtemp(prefix="howls-tester-"))
+    build, note = S / "srs-checklist/scripts/build_checklist.py", S / "srs-checklist/scripts/ghi_note.py"
+
+    # 1. checklist
+    ck = tmp / "Nhom" / "ABC_Testlog_Checklist_XemDS.xlsx"
+    ck.parent.mkdir()
+    (tmp / "spec.json").write_text(json.dumps(spec("checklist", ck), ensure_ascii=False), encoding="utf-8")
+    run(build, tmp / "spec.json")
+    wb = openpyxl.load_workbook(ck)
+    assert wb.sheetnames == ["Tổng quan", "Báo cáo kiểm thử", "Xem DS", "Note", "Giao diện"], wb.sheetnames
+    ws = wb["Xem DS"]
+    assert ws["F2"].value == "XDS" and ws["D12"].value is None
+    assert wb["Tổng quan"]["F6"].value == "Tester Mẫu" and wb["Báo cáo kiểm thử"]["H6"].value == "Tester Mẫu"
+    print("ok  build checklist")
+
+    # 2. test case: có bước; thiếu bước thì lỗi
+    tc = tmp / "ABC_Testlog_TestCase_XemDS.xlsx"
+    (tmp / "spec_tc.json").write_text(json.dumps(spec("testcase", tc), ensure_ascii=False), encoding="utf-8")
+    run(build, tmp / "spec_tc.json")
+    assert openpyxl.load_workbook(tc)["Xem DS"]["D12"].value.startswith("1. Truy cập")
+    bad = spec("testcase", tmp / "bad.xlsx")
+    del bad["sheets"][0]["rows"][0]["steps"]
+    (tmp / "bad.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+    assert run(build, tmp / "bad.json", ok=False).returncode != 0
+    print("ok  build testcase")
+
+    # 3. sheet Note: thêm, đọc lại, cập nhật
+    doc = lambda: json.loads(run(note, "--doc", ck).stdout)  # noqa: E731
+    assert len(doc()) == 1
+    q2 = dict(QA, cau_hoi="Có cho phép xoá?", tra_loi="Không", case="XDS-2")
+    (tmp / "qa.json").write_text(json.dumps({"file": str(ck), "qa": [q2]}, ensure_ascii=False), encoding="utf-8")
+    run(note, tmp / "qa.json")
+    assert len(doc()) == 2
+    (tmp / "qa.json").write_text(json.dumps({"file": str(ck), "qa": [dict(q2, tra_loi="Có")]}, ensure_ascii=False), encoding="utf-8")
+    run(note, tmp / "qa.json")
+    d = doc()
+    assert len(d) == 2 and d[1]["tra_loi"] == "Có", d
+    print("ok  ghi_note")
+
+    # 4. Testcase_ID (dòng H1 không có mã)
+    ids = [(r, i) for r, i, _ in testcase_ids(ck, "Xem DS")]
+    assert ids == [(12, "XDS-1"), (14, "XDS-2"), (15, "XDS-3"), (16, "XDS-4")], ids
+    print("ok  testcase_id")
+
+    # 5. điền kết quả mẫu (file chưa có ảnh nên ghi bằng openpyxl được) + ảnh giả → báo cáo
+    wb = openpyxl.load_workbook(ck)
+    ws = wb["Xem DS"]
+    ws["J12"] = "Pass"
+    ws["J14"], ws["K14"] = "Pass", "Fail"         # lần 2 Fail → Fail
+    ws["V14"], ws["W14"], ws["X14"] = "Không chặn ký tự đặc biệt", "Lưu được <>", "1. Nhập <>\n2. Lưu"
+    ws["H14"] = "Medium"
+    ws["J15"], ws["U15"] = "Fail", "Cần xác nhận: SRS không nói"
+    ws["M16"] = "N/A"
+    ws["S12"] = "Tester Mẫu"
+    wb.save(ck)
+    shots = ck.parent / "Screenshots" / "Xem danh sách"
+    shots.mkdir(parents=True)
+    (shots / "XDS-2a.png").write_bytes(b"x")
+    (shots / "XDS-2b.png").write_bytes(b"x")
+    (shots / "XDS-20.png").write_bytes(b"x")       # không được khớp nhầm XDS-2
+    api = ck.parent / "Screenshots" / "API Danh mục"
+    api.mkdir()
+    (api / "XDS-2.txt").write_text("## Request\nGET /items\nAuthorization: ***\n", encoding="utf-8")
+    report = S / "test-report/scripts/build_report.py"
+    out = run(report, ck, "--config", tmp / "none.json").stdout
+    md_files = sorted(ck.parent.glob("Report_XemDS_*.md"))
+    assert len(md_files) == 1, (out, md_files)
+    md = md_files[0].read_text(encoding="utf-8")
+    assert "| Xem DS | Xem danh sách | 1 | 2 | 0 | 1 | 0 | 4 | 100.0% | 25.0% |" in md, md
+    assert "| High | 1 | 2 | 0 | 1 | 0 | 4 |" in md, md
+    assert "## 3. Danh sách lỗi (1)" in md and "| 1 | XDS-2 | Không chặn ký tự đặc biệt | Lưu được &lt;&gt; | 1. Nhập &lt;&gt;<br>2. Lưu | Medium |" in md, md
+    assert "Screenshots/Xem danh sách/XDS-2a.png" in md and "XDS-2b.png" in md and "XDS-20.png" not in md
+    assert "Screenshots/API Danh mục/XDS-2.txt" in md
+    assert "## 4. Cần xác nhận (1)" in md and "| 1 | XDS-3 |" in md and "**THIẾU BẰNG CHỨNG**" in md
+    assert "## 5. Case chưa test (0)" in md and "Sheet Note có 2 câu hỏi" in md and "Tester Mẫu" in md
+    run(report, ck, "--config", tmp / "none.json")
+    assert len(list(ck.parent.glob("Report_XemDS_*_v2.md"))) == 1   # không ghi đè
+    if "-v" in sys.argv:
+        print(md)
+    print("ok  build_report")
+
+    # 6. annotate_image (tuỳ chọn)
+    try:
+        from PIL import Image
+    except ImportError:
+        print("skip annotate_image (thiếu Pillow)")
+    else:
+        Image.new("RGB", (400, 200), "white").save(tmp / "in.png")
+        run(S / "bug-screenshot/scripts/annotate_image.py", tmp / "in.png", tmp / "out.png", "--mark", "10,10,100,30|Lỗi: thử")
+        assert Image.open(tmp / "out.png").getpixel((10 - 6, 30)) != (255, 255, 255)
+        print("ok  annotate_image")
+
+    shutil.rmtree(tmp)
+    print("SMOKE TEST PASS")
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()

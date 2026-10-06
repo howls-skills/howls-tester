@@ -1,0 +1,19 @@
+{
+  "name": "howls-tester",
+  "version": "1.0.0",
+  "description": "Bộ skill kiểm thử phần mềm dùng chung nhiều dự án, ứng dụng web và/hoặc API, mọi tech stack: viết checklist / test case Excel từ SRS hoặc đặc tả API theo template cố định, chạy test (web bằng Playwright, API bằng HTTP) và điền kết quả, lưu bằng chứng lỗi (ảnh khoanh đỏ, request + response), sinh báo cáo kết quả kiểm thử Markdown; cấu hình từng dự án qua .howls-tester.json.",
+  "author": {
+    "name": "Howl"
+  },
+  "keywords": [
+    "testing",
+    "qa",
+    "checklist",
+    "test-case",
+    "srs",
+    "playwright",
+    "api-testing",
+    "xlsx",
+    "vietnamese"
+  ]
+}

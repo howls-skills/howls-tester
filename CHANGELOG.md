@@ -2,6 +2,14 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [3.0.0] - 2026-10-07
+
+### Changed
+
+- Test web mặc định chạy trên **profile trống**: Playwright MCP phải chạy với `--isolated` (mỗi lần test một profile riêng, không đụng trình duyệt / phiên đang dùng hay tester khác); thiếu cờ thì không chạy trên profile thật (`shared/conventions.md` mục 3).
+- Tester **tự đăng nhập** bằng tài khoản test trong `.howl/tester/.env` (`HOWL_LOGIN_USER`, `HOWL_LOGIN_PASSWORD`): lần đầu hỏi người dùng rồi ghi file (quyền `0600`, thêm vào `.gitignore`). Đăng nhập lỗi, tài khoản bị khoá, OTP / 2FA / captcha → dừng, không thử lại, người dùng tự đăng nhập tay.
+- Batch bug thêm cột cuối `Source` (`-` hoặc `jira:<KEY>` khi case / bug đến từ ticket Jira); batch cũ thiếu cột coi như `-`. `tester-run` ghi cột này, `tester-report` đọc theo tên cột.
+
 ## [2.0.0] - 2026-10-07
 
 ### Changed

@@ -11,7 +11,7 @@ Plugin Claude Code gồm **4 skill vai Tester (blackbox)**, dùng chung được
 | `tester-evidence` | "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "lưu bằng chứng lỗi API" | Web: ảnh lỗi có khung đỏ + ghi chú đỏ; API: file request + response (che thông tin xác thực). Đặt tên theo Testcase_ID, lưu vào `Screenshots/<Tên menu hoặc nhóm API>/`, đường dẫn ghi vào batch bug. |
 | `tester-report` | "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "nghiệm thu" | Sinh báo cáo Markdown từ checklist đã chạy: thống kê theo sheet và độ ưu tiên, bảng lỗi kèm bằng chứng, case cần xác nhận, case chưa test, trạng thái bug theo batch, kết luận nghiệm thu. |
 
-Luồng: `tester-testcase` (từ SRS, sau Gate 1) → `tester-run` từng feature PM đánh dấu `ready` (gọi `tester-evidence` khi Fail) → batch bug → PM → dev (`dev-bugfix`) → batch fix → `tester-run retest fix-NN` → lặp tới hết bug `block` → `tester-report` (Gate 2). Bàn giao luôn qua PM (`pm-orchestrate` của howls-pm); định dạng batch ở `shared/conventions.md` mục 5. Cột "Mã bug" trong checklist do tester tự điền tay sau khi log bug ở hệ thống quản lý lỗi của dự án.
+Luồng: `tester-testcase` (từ SRS, sau Gate 1) → `tester-run` từng feature PM đánh dấu `ready` (gọi `tester-evidence` khi Fail) → batch bug → PM → dev (`dev-bugfix`) → batch fix → `tester-run retest fix-NN` → lặp tới hết bug `block` → `tester-report` (Gate 2). Bàn giao luôn qua PM (`pm-orchestrate` của howls-pm); định dạng batch ở `shared/conventions.md` mục 5 (cột `Source` = `jira:<KEY>` khi bug đến từ ticket Jira). Cột "Mã bug" trong checklist do tester tự điền tay sau khi log bug ở hệ thống quản lý lỗi của dự án.
 
 Project override: có `.claude/skills/<skill>-x-*/SKILL.md` trong dự án thì skill đọc trước, luật trong đó thắng (quy tắc đặt tên: `pm-evolve` của howls-pm).
 
@@ -25,7 +25,13 @@ claude plugin install howls-tester@howls-skills
 Yêu cầu:
 
 - Python 3 có `openpyxl` (mọi script xlsx) và `Pillow` (chỉ `annotate_image.py`), VD conda base: `conda install openpyxl pillow` hoặc `pip install openpyxl pillow`. Lệnh `python` trong SKILL.md phải trỏ tới Python này.
-- Test web: Playwright MCP (`mcp__playwright__*`) cho `tester-run` và `tester-evidence`.
+- Test web: Playwright MCP (`mcp__playwright__*`) chạy với `--isolated` (mỗi lần test một profile trống, không đụng trình duyệt / phiên đang dùng) cho `tester-run` và `tester-evidence`, VD `.mcp.json` của dự án:
+
+  ```json
+  {"mcpServers":{"playwright":{"command":"npx","args":["@playwright/mcp@latest","--isolated"]}}}
+  ```
+
+  Tester tự đăng nhập bằng tài khoản test trong `.howl/tester/.env` (`HOWL_LOGIN_USER`, `HOWL_LOGIN_PASSWORD`; lần đầu hỏi rồi ghi file, quyền `0600`, thêm vào `.gitignore`). Đăng nhập lỗi hoặc OTP / 2FA → dừng, người dùng tự đăng nhập tay.
 - Test API: `curl` (hoặc công cụ dự án khai báo ở `api.tool`); token đặt trong biến môi trường, config chỉ ghi tên biến.
 - Đọc SRS PDF: `pdftotext` (poppler) hoặc tool Read của Claude.
 

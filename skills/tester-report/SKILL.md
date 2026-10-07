@@ -42,7 +42,7 @@ python "${CLAUDE_PLUGIN_ROOT}/skills/tester-report/scripts/build_report.py" <che
 Script không đọc batch bug; sau khi sinh báo cáo, đọc mọi `.howl/tester/batches/bug-*.md` của các file checklist trong báo cáo (`checklist:` ở frontmatter) và thêm cuối báo cáo:
 
 1. Bảng **Batch | block | major | minor | open | fixed | verified | reopened**, một dòng mỗi batch + dòng Tổng.
-2. Bug chưa `verified` (Testcase_ID, severity, status, Evidence path).
+2. Bug chưa `verified` (Testcase_ID, severity, status, Evidence path, Source). Đọc cột theo tên; batch cũ thiếu cột Source thì coi `-`.
 3. **Kết luận nghiệm thu** (bằng chứng cho Gate 2 của `pm-orchestrate`; user quyết định cuối cùng):
    - `Đạt`: không còn bug `block` chưa `verified`, không còn case High chưa test;
    - `Đạt có điều kiện`: như trên nhưng còn bug `major` / `minor` chưa `verified` — liệt kê để user chấp nhận hay cho sửa tiếp;

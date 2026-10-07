@@ -18,7 +18,7 @@ Cấu hình dự án (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `sit
 1. Xác định: file checklist/test case, sheet cần test, file SRS tương ứng (và đặc tả API nếu test API), menu trên site (web). Thiếu thông tin nào thì hỏi người dùng.
 2. Đọc SRS phần màn hình đang test (giới hạn ký tự, message, quy tắc nghiệp vụ) và các quyết định BA đã có trong sheet `Note` của file (hoặc người dùng cho biết).
 3. **So khớp checklist với SRS trước khi chạy**: liệt kê các case trong checklist mà SRS **không mô tả**, tra tiếp ở sheet `Note` (xem mục 3). Case nào Note cũng không có thì hỏi người dùng gom một lần trước khi test, không để tới lúc chạy mới hỏi lẻ tẻ.
-4. Web: mở trình duyệt, maximize, kiểm tra còn đăng nhập theo `shared/conventions.md` mục 3 (hết phiên thì để người dùng tự đăng nhập, không hỏi/lưu mật khẩu).
+4. Web: theo `shared/conventions.md` mục 3 — Playwright MCP chạy profile trống (`--isolated`), maximize, vào `site_url`; gặp trang đăng nhập thì tự đăng nhập bằng `.howl/tester/.env` (chưa có → hỏi người dùng một lần rồi ghi file). Đăng nhập lỗi hoặc OTP / 2FA / captcha → dừng, để người dùng tự đăng nhập tay rồi mới chạy tiếp.
    API: kiểm tra `api.base_url` và biến môi trường `api.token_env` đã có (chỉ kiểm tra có/không, không in giá trị) theo `shared/conventions.md` mục 4.
 5. Tạo folder bằng chứng lỗi `<testlog_dir>/<Nhóm nghiệp vụ>/Screenshots/<Tên menu trên site hoặc nhóm API>/`.
 6. Ghi vào xlsx theo quy tắc ở `shared/conventions.md` mục 2 (file có ảnh → không lưu bằng openpyxl, sửa XML, sao lưu `.bak`, nhắc đóng Excel).
@@ -63,6 +63,7 @@ Chạy xong một feature / sheet (hoặc PM yêu cầu) → gom mọi case Fail
 - Mỗi case Fail một dòng; nhiều case cùng một lỗi gốc vẫn mỗi case một dòng (blackbox, không gộp theo phỏng đoán nguyên nhân).
 - Severity: `block` = luồng chính không dùng được, mất / sai dữ liệu, lộ dữ liệu hoặc vượt quyền; `major` = sai quy tắc nghiệp vụ, validate, thông báo, trạng thái; `minor` = giao diện, chính tả, case Low.
 - Case `Cần xác nhận:` không vào batch bug: là câu hỏi SRS, báo PM (→ BA) kèm Testcase_ID.
+- Cột Source: case / bug đến từ ticket Jira mà user hoặc brief đưa → `jira:<KEY>`; còn lại `-`.
 - Báo PM đường dẫn batch + số bug theo severity; không gửi thẳng cho dev.
 
 ## 6. `retest <fix-NN>`

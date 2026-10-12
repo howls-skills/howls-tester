@@ -35,6 +35,26 @@ Yêu cầu:
 - Test API: `curl` (hoặc công cụ dự án khai báo ở `api.tool`); token đặt trong biến môi trường, config chỉ ghi tên biến.
 - Đọc SRS PDF: `pdftotext` (poppler) hoặc tool Read của Claude.
 
+## Cài bằng npx skills (claude, codex, agy)
+
+Cài vào dự án (bản gốc ở `.agents/skills/`: codex và agy đọc trực tiếp, claude qua symlink `.claude/skills/`):
+
+```bash
+npx skills add https://scm.howlpendragon.io.vn/howls-skills/howls-tester.git -a claude-code -a codex -a antigravity-cli -y
+```
+
+Cài global (bản gốc `~/.agents/skills`, symlink sang `~/.claude/skills`, `~/.codex/skills`): thêm `-g`.
+
+```bash
+npx skills add https://scm.howlpendragon.io.vn/howls-skills/howls-tester.git -a claude-code -a codex -a antigravity-cli -y -g
+```
+
+agy global: agy không đọc `~/.gemini/antigravity-cli/skills`; tạo một lần (thư mục config dùng chung cho mọi account hag):
+
+```bash
+printf '{"entries":[{"path":"%s/.agents/skills"}]}\n' "$HOME" > ~/.gemini/config/skills.json
+```
+
 ## Cấu hình dự án
 
 Tạo `.howls-tester.json` ở thư mục làm việc của dự án (hoặc để skill hỏi và tự tạo ở lần đầu):

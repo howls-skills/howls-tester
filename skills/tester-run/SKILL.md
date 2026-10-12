@@ -5,30 +5,32 @@ description: Vai Tester — chạy test blackbox theo checklist / test case .xls
 
 # Chạy test theo checklist / test case
 
+`<SKILL_DIR>` = thư mục chứa SKILL.md này; `references/`, `scripts/`, `assets/` tính từ đó. Skill tự đủ, không cần thư mục plugin.
+
 Override dự án: có `.claude/skills/tester-run-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
 
 Thực thi từng case trong file checklist/test case trên ứng dụng đang chạy (web/API), đối chiếu với **SRS (chuẩn)** + quyết định BA, ghi kết quả vào file ngay sau từng case. **Blackbox**: không đọc source code, không đoán nguyên nhân lỗi; chỉ ghi thao tác, mong đợi, thực tế, bằng chứng.
 
 Trong run của `pm-orchestrate`: chỉ test feature PM đã đánh dấu `ready` (đã deploy lên môi trường test); nhiều module chạy song song thì mỗi pane một file checklist, không ghi chung một file.
 
-Cấu hình dự án (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `site_url`, `auth_state`; API: `api`; kiểm tra DB: `db`) đọc từ `.howls-tester.json` ở thư mục làm việc; thiếu thì hỏi một lần rồi ghi file. Schema và quy ước chung: `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md`.
+Cấu hình dự án (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `site_url`, `auth_state`; API: `api`; kiểm tra DB: `db`) đọc từ `.howls-tester.json` ở thư mục làm việc; thiếu thì hỏi một lần rồi ghi file. Schema và quy ước chung: `references/conventions.md`.
 
 ## 1. Chuẩn bị
 
 1. Xác định: file checklist/test case, sheet cần test, file SRS tương ứng (và đặc tả API nếu test API), menu trên site (web). Thiếu thông tin nào thì hỏi người dùng.
 2. Đọc SRS phần màn hình đang test (giới hạn ký tự, message, quy tắc nghiệp vụ) và các quyết định BA đã có trong sheet `Note` của file (hoặc người dùng cho biết).
 3. **So khớp checklist với SRS trước khi chạy**: liệt kê các case trong checklist mà SRS **không mô tả**, tra tiếp ở sheet `Note` (xem mục 3). Case nào Note cũng không có thì hỏi người dùng gom một lần trước khi test, không để tới lúc chạy mới hỏi lẻ tẻ.
-4. Web: theo `shared/conventions.md` mục 3 — Playwright MCP chạy profile trống (`--isolated`), maximize, vào `site_url`; gặp trang đăng nhập thì tự đăng nhập bằng `.howl/tester/.env` (chưa có → hỏi người dùng một lần rồi ghi file). Đăng nhập lỗi hoặc OTP / 2FA / captcha → dừng, để người dùng tự đăng nhập tay rồi mới chạy tiếp.
-   API: kiểm tra `api.base_url` và biến môi trường `api.token_env` đã có (chỉ kiểm tra có/không, không in giá trị) theo `shared/conventions.md` mục 4.
+4. Web: theo `references/conventions.md` mục 3 — Playwright MCP chạy profile trống (`--isolated`), maximize, vào `site_url`; gặp trang đăng nhập thì tự đăng nhập bằng `.howl/tester/.env` (chưa có → hỏi người dùng một lần rồi ghi file). Đăng nhập lỗi hoặc OTP / 2FA / captcha → dừng, để người dùng tự đăng nhập tay rồi mới chạy tiếp.
+   API: kiểm tra `api.base_url` và biến môi trường `api.token_env` đã có (chỉ kiểm tra có/không, không in giá trị) theo `references/conventions.md` mục 4.
 5. Tạo folder bằng chứng lỗi `<testlog_dir>/<Nhóm nghiệp vụ>/Screenshots/<Tên menu trên site hoặc nhóm API>/`.
-6. Ghi vào xlsx theo quy tắc ở `shared/conventions.md` mục 2 (file có ảnh → không lưu bằng openpyxl, sửa XML, sao lưu `.bak`, nhắc đóng Excel).
+6. Ghi vào xlsx theo quy tắc ở `references/conventions.md` mục 2 (file có ảnh → không lưu bằng openpyxl, sửa XML, sao lưu `.bak`, nhắc đóng Excel).
 
 ## 2. Chạy từng case
 
-- Chạy lần lượt theo thứ tự trong sheet. Tra Testcase_ID bằng `python "${CLAUDE_PLUGIN_ROOT}/shared/testcase_id.py" <checklist.xlsx> "<Tên sheet>" ["từ khóa" | số dòng]`.
+- Chạy lần lượt theo thứ tự trong sheet. Tra Testcase_ID bằng `python "<SKILL_DIR>/scripts/testcase_id.py" <checklist.xlsx> "<Tên sheet>" ["từ khóa" | số dòng]`.
 - Kết quả mong đợi lấy theo **SRS/BA**, không theo hành vi hệ thống đang có; lệch ⇒ theo SRS (là lỗi).
 - Case web: thao tác trên trình duyệt bằng Playwright MCP.
-- Case API: gọi HTTP theo `shared/conventions.md` mục 4 — dùng `api.tool` nếu dự án đã chọn, không thì `curl` (hoặc `python` `urllib.request`); đối chiếu mã HTTP, header, body với kết quả mong đợi. Token đọc từ biến môi trường `api.token_env`; **không in, không lưu** token / mật khẩu ở bất cứ đâu.
+- Case API: gọi HTTP theo `references/conventions.md` mục 4 — dùng `api.tool` nếu dự án đã chọn, không thì `curl` (hoặc `python` `urllib.request`); đối chiếu mã HTTP, header, body với kết quả mong đợi. Token đọc từ biến môi trường `api.token_env`; **không in, không lưu** token / mật khẩu ở bất cứ đâu.
 - Case kiểm tra DB: truy vấn theo `db.query_hint` (chỉ câu `SELECT`); không có thông tin DB thì hỏi người dùng hoặc để trống kết quả và ghi chú "Chưa kiểm tra DB".
 - Không sửa/xóa dữ liệu trên ứng dụng khi người dùng chưa cho phép; dữ liệu test tự tạo dùng tiền tố `TESTCLAUDExx` và dọn sau khi xong (báo lại cái nào không xóa được).
 - Case Fail → lưu bằng chứng bằng skill **`tester-evidence`**: web chụp ảnh khung đỏ + ghi chú đỏ; API lưu request + response ra file `.txt` / `.json`; tên file = Testcase_ID.
@@ -39,11 +41,11 @@ Cấu hình dự án (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `sit
 - **Bước 1 — tìm ở sheet `Note`** của chính file checklist/test case (sheet ghi chú nghiệp vụ, quyết định BA…). Đọc toàn bộ sheet, kể cả ảnh/ghi chú nếu có (file có ảnh → chỉ đọc, không lưu lại bằng openpyxl). Tìm thấy luồng cho case đó → chạy theo Note, ghi chú kết quả dẫn nguồn "theo sheet Note" khi case Fail/N/A.
 - **Bước 2 — Note không có (hoặc sheet trống/không có sheet Note, hoặc Note mơ hồ/mâu thuẫn với SRS)** → **hỏi lại người dùng luồng nghiệp vụ** của case đó (trong run của `pm-orchestrate`: hỏi PM, PM chuyển BA). Mỗi câu hỏi ghi rõ: sheet + Testcase_ID + tên case, màn hình/chức năng/control, SRS đã kiểm tra ở mục/trang nào mà không thấy, hành vi thực tế đang thấy trên ứng dụng (nếu đã xem).
 - Để trống kết quả các case này cho tới khi người dùng trả lời. Sau khi có câu trả lời: chạy theo luồng người dùng xác nhận; chỉ đánh N/A khi **người dùng xác nhận** case không áp dụng.
-- **Bước 3 — ghi câu hỏi + câu trả lời vào sheet `Note`**: mỗi câu hỏi nghiệp vụ / phân tích tài liệu mà người dùng đã trả lời phải được ghi vào sheet Note của chính file đang test (bảng `CÂU HỎI PHÂN TÍCH TÀI LIỆU – TRẢ LỜI`: STT | Chức năng | Câu hỏi | Hệ thống hiện tại | Đề xuất | Trả lời | Ngày trả lời | Case liên quan), bằng `python "${CLAUDE_PLUGIN_ROOT}/skills/tester-testcase/scripts/ghi_note.py" qa.json` (quy tắc và mẫu `qa.json`: skill `tester-testcase` mục 1b). Cột "Case liên quan" = Testcase_ID của case đã hỏi. Script sửa XML trực tiếp nên không mất ảnh; nhắc người dùng đóng file trong Excel. Lần chạy sau tra lại ở Bước 1, không hỏi lại câu đã có trong Note.
+- **Bước 3 — ghi câu hỏi + câu trả lời vào sheet `Note`**: mỗi câu hỏi nghiệp vụ / phân tích tài liệu mà người dùng đã trả lời phải được ghi vào sheet Note của chính file đang test (bảng `CÂU HỎI PHÂN TÍCH TÀI LIỆU – TRẢ LỜI`: STT | Chức năng | Câu hỏi | Hệ thống hiện tại | Đề xuất | Trả lời | Ngày trả lời | Case liên quan), bằng `python "<SKILL_DIR>/scripts/ghi_note.py" qa.json` (quy tắc và mẫu `qa.json`: skill `tester-testcase` mục 1b). Cột "Case liên quan" = Testcase_ID của case đã hỏi. Script sửa XML trực tiếp nên không mất ảnh; nhắc người dùng đóng file trong Excel. Lần chạy sau tra lại ở Bước 1, không hỏi lại câu đã có trong Note.
 
 ## 4. Ghi kết quả vào file — ngay sau từng case
 
-Xong một case là ghi kết quả của case đó vào file rồi mới sang case sau (không dồn tới cuối sheet), để phiên bị ngắt hay pane khác đọc vẫn thấy đúng tiến độ. File sinh bằng `build_checklist.py` (chưa có ảnh) ghi bằng openpyxl; file có ảnh theo `shared/conventions.md` mục 2.
+Xong một case là ghi kết quả của case đó vào file rồi mới sang case sau (không dồn tới cuối sheet), để phiên bị ngắt hay pane khác đọc vẫn thấy đúng tiến độ. File sinh bằng `build_checklist.py` (chưa có ảnh) ghi bằng openpyxl; file có ảnh theo `references/conventions.md` mục 2.
 
 | Cột | Quy tắc |
 |---|---|
@@ -58,7 +60,7 @@ Tìm cột theo **tiêu đề** ở dòng header, không giả định vị trí
 
 ## 5. Gom batch bug
 
-Chạy xong một feature / sheet (hoặc PM yêu cầu) → gom mọi case Fail chưa nằm trong batch nào thành **một** file `.howl/tester/batches/bug-NN.md` (`NN` = số kế tiếp, 2 chữ số), định dạng ở `shared/conventions.md` mục 5. Status ban đầu `open`.
+Chạy xong một feature / sheet (hoặc PM yêu cầu) → gom mọi case Fail chưa nằm trong batch nào thành **một** file `.howl/tester/batches/bug-NN.md` (`NN` = số kế tiếp, 2 chữ số), định dạng ở `references/conventions.md` mục 5. Status ban đầu `open`.
 
 - Mỗi case Fail một dòng; nhiều case cùng một lỗi gốc vẫn mỗi case một dòng (blackbox, không gộp theo phỏng đoán nguyên nhân).
 - Severity: `block` = luồng chính không dùng được, mất / sai dữ liệu, lộ dữ liệu hoặc vượt quyền; `major` = sai quy tắc nghiệp vụ, validate, thông báo, trạng thái; `minor` = giao diện, chính tả, case Low.

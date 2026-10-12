@@ -1,7 +1,7 @@
 """Sinh báo cáo kết quả kiểm thử (Markdown) từ file checklist / test case .xlsx đã chạy test.
 
 Chỉ đọc file .xlsx, không ghi. Cột A (Testcase_ID) và Q (Kết quả hiện tại) là công thức, file sinh
-bằng script không có giá trị cache → Testcase_ID tính lại bằng shared/testcase_id.py, kết quả tính lại từ
+bằng script không có giá trị cache → Testcase_ID tính lại bằng testcase_id.py (cùng thư mục), kết quả tính lại từ
 các cột "Lần 1/2/3" giống công thức cột Q: mỗi môi trường lấy lần test cuối, ưu tiên Fail > N/A > Untested > Pass.
 
 Cách dùng:
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import openpyxl
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from testcase_id import testcase_ids  # noqa: E402
 
 STATUSES = ["Pass", "Fail", "Untested", "N/A", "Chưa test"]

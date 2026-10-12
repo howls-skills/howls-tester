@@ -61,7 +61,7 @@ File checklist / test case thường có ảnh (sheet "Giao diện", ảnh trong
 - Sao lưu `<file>.bak` trước khi sửa.
 - Nhắc người dùng **đóng file trong Excel** trước khi ghi; file đang mở thì dừng, báo người dùng.
 - File vừa sinh bằng `build_checklist.py` (chưa có ảnh) thì ghi bằng openpyxl được.
-- Cột A (Testcase_ID) và Q (Kết quả hiện tại) là công thức, file sinh bằng script không có giá trị cache → tra Testcase_ID bằng `${CLAUDE_PLUGIN_ROOT}/shared/testcase_id.py`, không đọc thẳng ô.
+- Cột A (Testcase_ID) và Q (Kết quả hiện tại) là công thức, file sinh bằng script không có giá trị cache → tra Testcase_ID bằng `scripts/testcase_id.py` của skill đang dùng, không đọc thẳng ô.
 - Tìm cột theo **tiêu đề** ở dòng header, không giả định vị trí cột.
 
 ## 3. Mở trình duyệt (Playwright MCP, chỉ khi test web)

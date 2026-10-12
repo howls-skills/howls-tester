@@ -2,6 +2,12 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [3.1.0] - 2026-10-12
+
+### Changed
+
+- Mỗi skill tự đủ, không phụ thuộc `${CLAUDE_PLUGIN_ROOT}`: cài lẻ vào `~/.agents/skills` (symlink sang `~/.claude/skills`) hay nạp bằng agy đều chạy. `conventions.md`, `testcase_id.py` (và `ghi_note.py` cho tester-run) được chép vào `references/` / `scripts/` của từng skill; SKILL.md gọi `<SKILL_DIR>/scripts/...`.
+
 ## [3.0.0] - 2026-10-07
 
 ### Changed

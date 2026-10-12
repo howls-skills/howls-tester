@@ -5,6 +5,8 @@ description: Vai Tester — viết checklist HOẶC test case kiểm thử black
 
 # Viết checklist / test case từ SRS
 
+`<SKILL_DIR>` = thư mục chứa SKILL.md này; `references/`, `scripts/`, `assets/` tính từ đó. Skill tự đủ, không cần thư mục plugin.
+
 Override dự án: có `.claude/skills/tester-testcase-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
 
 **Blackbox**: nguồn duy nhất là tài liệu — SRS gốc hoặc SRS của BA `.howl/ba/srs/<slug>.md`, đặc tả API, quyết định BA trong sheet Note; tên bảng / cột cho case kiểm tra DB lấy từ mục Data model của design BA `.howl/ba/design/<slug>.md`. **Không đọc source code.** Thiếu thông tin thì hỏi (qua PM khi có `pm-orchestrate`: lỗ hổng SRS → BA), không tự đoán.
@@ -43,7 +45,7 @@ Ví dụ, cùng một case:
 
 Mục tiêu: từ SRS, sinh file `<testlog_dir>/<Phân hệ>/<file_prefix>Checklist_<TenChucNang>.xlsx` giống hệt cách tester tự viết (bố cục, câu chữ, bộ case chuẩn, độ ưu tiên), nhưng **đầy đủ theo SRS, không trùng lặp, kết quả mong đợi kiểm chứng được**.
 
-Cấu hình dự án (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, và nếu có `level`, `db`, `api.spec`) đọc từ `.howls-tester.json` ở thư mục làm việc; thiếu thì hỏi một lần rồi ghi file. Schema: `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 1.
+Cấu hình dự án (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, và nếu có `level`, `db`, `api.spec`) đọc từ `.howls-tester.json` ở thư mục làm việc; thiếu thì hỏi một lần rồi ghi file. Schema: `references/conventions.md` mục 1.
 
 Tài nguyên trong skill:
 - `references/bo-case-chuan.md` — **các bộ case chuẩn** phải dùng. Đọc file này trước khi viết.
@@ -141,8 +143,8 @@ Câu **chưa được trả lời thì không ghi** vào Note, vẫn nằm trong
 ]
 ```
 
-3. Chạy: `python "${CLAUDE_PLUGIN_ROOT}/skills/tester-testcase/scripts/ghi_note.py" qa.json`. Đọc lại các câu đã ghi: `python "${CLAUDE_PLUGIN_ROOT}/skills/tester-testcase/scripts/ghi_note.py" --doc <file.xlsx>`.
-4. Script sửa trực tiếp XML của sheet Note: **giữ nguyên ảnh, công thức, ghi chú cũ**, sao lưu `.bak` trước khi ghi (quy tắc xlsx: `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 2). Nhắc người dùng **đóng file trong Excel** trước khi ghi; script báo lỗi nếu file đang mở.
+3. Chạy: `python "<SKILL_DIR>/scripts/ghi_note.py" qa.json`. Đọc lại các câu đã ghi: `python "<SKILL_DIR>/scripts/ghi_note.py" --doc <file.xlsx>`.
+4. Script sửa trực tiếp XML của sheet Note: **giữ nguyên ảnh, công thức, ghi chú cũ**, sao lưu `.bak` trước khi ghi (quy tắc xlsx: `references/conventions.md` mục 2). Nhắc người dùng **đóng file trong Excel** trước khi ghi; script báo lỗi nếu file đang mở.
 5. Người dùng **đổi câu trả lời** của câu đã ghi: chạy lại với đúng `chuc_nang` + `cau_hoi` cũ và `tra_loi` mới. Script cập nhật đúng dòng đó, không thêm dòng trùng. Nhớ sửa lại các case liên quan.
 6. Báo lại người dùng: đã ghi bao nhiêu câu vào Note của file nào.
 
@@ -292,10 +294,10 @@ Template cố định (sheet, cột, công thức, định dạng): xem `referen
 
    Câu hỏi phân tích tài liệu đã được trả lời: thêm khoá `"qa"` cùng cấp với `"sheets"`, là danh sách object như trong `qa.json` ở mục 1b (`chuc_nang`, `cau_hoi`, `he_thong`, `de_xuat`, `tra_loi`, `ngay`, `case`). Script ghi các câu này vào sheet Note ngay khi sinh file.
 
-2. Chạy: `python "${CLAUDE_PLUGIN_ROOT}/skills/tester-testcase/scripts/build_checklist.py" spec.json`
+2. Chạy: `python "<SKILL_DIR>/scripts/build_checklist.py" spec.json`
 3. Script tự làm: mã TC cột A, công thức "Kết quả hiện tại" cột Q, bảng thống kê Pass/Fail/Untested/N/A theo High/Medium/Low (cùng một vùng `12:718`), dropdown kết quả/ưu tiên, bảng "Báo cáo kiểm thử", danh sách sheet có link ở "Tổng quan".
 4. **Không ghi đè** file checklist đã có. Nếu file đích tồn tại → đặt tên `_v<n+1>` hoặc hỏi người dùng.
-5. Sửa **checklist có sẵn** (có thể chứa ảnh): theo quy tắc xlsx ở `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 2.
+5. Sửa **checklist có sẵn** (có thể chứa ảnh): theo quy tắc xlsx ở `references/conventions.md` mục 2.
 
 ## 6. Tự kiểm tra trước khi giao
 
@@ -327,7 +329,7 @@ Trả lời ngắn gọn bằng tiếng Việt:
 
 ## 7b. `audit`: kiểm tra độ phủ (không sửa file)
 
-1. Đầu vào: SRS (gốc hoặc `.howl/ba/srs/<slug>.md`) + file checklist / test case. Liệt kê case từng sheet bằng `python "${CLAUDE_PLUGIN_ROOT}/shared/testcase_id.py" <file.xlsx> "<Tên sheet>"`; đọc cột "Kết quả mong đợi" bằng openpyxl `read_only` (tìm cột theo tiêu đề).
+1. Đầu vào: SRS (gốc hoặc `.howl/ba/srs/<slug>.md`) + file checklist / test case. Liệt kê case từng sheet bằng `python "<SKILL_DIR>/scripts/testcase_id.py" <file.xlsx> "<Tên sheet>"`; đọc cột "Kết quả mong đợi" bằng openpyxl `read_only` (tìm cột theo tiêu đề).
 2. Độ phủ = mỗi dòng của SRS sau có ≥ 1 case, theo mức test của file: acceptance, chuyển trạng thái, ô role × thao tác (✓ và — có ý nghĩa), quy tắc trường (bắt buộc, độ dài, duy nhất), câu thông báo nguyên văn, endpoint + mã lỗi.
 3. Báo thêm: case không còn nguồn trong SRS (SRS đã đổi), kết quả mong đợi chung chung không kiểm chứng được.
 4. Mức: `block` = acceptance chưa có case · `should` = chuyển trạng thái / role × thao tác / quy tắc trường / thông báo / endpoint chưa có case · `nit` = case mất nguồn, mong đợi chung chung.
@@ -363,6 +365,6 @@ Sửa độ phủ: chạy lại phần viết (mục 1–6) để chèn case và
 | Case mẫu dùng chung (khi `TEST_common.xlsx` có bản mới) | chép đè `skills/tester-testcase/assets/TEST_common.xlsx`, cập nhật `references/test-common.md` |
 | Template Excel (cột, công thức, định dạng) | `scripts/build_checklist.py` (`TEMPLATE_B64` và công thức) + `references/template.md`, hai chỗ phải khớp |
 | Bảng câu hỏi – trả lời trong sheet Note | SKILL.md mục 1b + `scripts/ghi_note.py` (`COLS`, `TITLE`), hai chỗ phải khớp |
-| Cấu hình dự án, quy tắc xlsx, mở trình duyệt | `shared/conventions.md` |
+| Cấu hình dự án, quy tắc xlsx, mở trình duyệt | `references/conventions.md` |
 
 Quyết định BA riêng của từng dự án / module (không phải quy tắc chung) thì **không** đưa vào skill: ghi vào sheet Note của checklist đó (mục 1b).

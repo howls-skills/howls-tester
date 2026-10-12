@@ -18,6 +18,26 @@ S = ROOT / "skills"
 sys.path.insert(0, str(ROOT / "shared"))
 from testcase_id import testcase_ids  # noqa: E402
 
+# Skill tự đủ (cài lẻ vào ~/.agents/skills vẫn chạy): file dùng chung chép vào từng skill.
+# Nguồn sửa ở shared/ (ghi_note.py: tester-testcase), rồi `python tests/smoke_test.py --sync`.
+SYNC = {
+    ROOT / "shared/conventions.md": [S / f"{s}/references/conventions.md" for s in
+                                     ("tester-testcase", "tester-run", "tester-evidence", "tester-report")],
+    ROOT / "shared/testcase_id.py": [S / f"{s}/scripts/testcase_id.py" for s in
+                                     ("tester-testcase", "tester-run", "tester-evidence", "tester-report")],
+    S / "tester-testcase/scripts/ghi_note.py": [S / "tester-run/scripts/ghi_note.py"],
+}
+
+
+def check_sync(fix=False):
+    for src, dsts in SYNC.items():
+        for d in dsts:
+            if fix:
+                d.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, d)
+            assert d.read_bytes() == src.read_bytes(), f"{d.relative_to(ROOT)} lệch {src.relative_to(ROOT)}: chạy python tests/smoke_test.py --sync"
+    print("ok  bản chép trong skill khớp nguồn")
+
 
 def run(script, *args, ok=True):
     p = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
@@ -42,6 +62,7 @@ def spec(mode, out):
 
 
 def main():
+    check_sync()
     tmp = Path(tempfile.mkdtemp(prefix="howls-tester-"))
     build, note = S / "tester-testcase/scripts/build_checklist.py", S / "tester-testcase/scripts/ghi_note.py"
 
@@ -140,4 +161,7 @@ def main():
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    main()
+    if "--sync" in sys.argv:
+        check_sync(fix=True)
+    else:
+        main()

@@ -5,11 +5,13 @@ description: Vai Tester — sinh báo cáo kết quả kiểm thử (file Markdo
 
 # Báo cáo kết quả kiểm thử
 
+`<SKILL_DIR>` = thư mục chứa SKILL.md này; `references/`, `scripts/`, `assets/` tính từ đó. Skill tự đủ, không cần thư mục plugin.
+
 Override dự án: có `.claude/skills/tester-report-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
 
 Đầu vào: file checklist / test case `.xlsx` đã được điền kết quả (skill `tester-run`) và thư mục bằng chứng lỗi (skill `tester-evidence`: ảnh cho web, `.txt`/`.json` request + response cho API). Dùng cho cả checklist web lẫn API. Đầu ra: một file `.md`. Script **chỉ đọc** file xlsx, không sửa.
 
-Cấu hình dự án (`project`, `testlog_dir`, `tester`, `report_name`) đọc từ `.howls-tester.json` ở thư mục làm việc. Schema: `${CLAUDE_PLUGIN_ROOT}/shared/conventions.md` mục 1.
+Cấu hình dự án (`project`, `testlog_dir`, `tester`, `report_name`) đọc từ `.howls-tester.json` ở thư mục làm việc. Schema: `references/conventions.md` mục 1.
 
 ## 1. Chuẩn bị
 
@@ -20,12 +22,12 @@ Cấu hình dự án (`project`, `testlog_dir`, `tester`, `report_name`) đọc 
 ## 2. Chạy
 
 ```
-python "${CLAUDE_PLUGIN_ROOT}/skills/tester-report/scripts/build_report.py" <checklist.xlsx> [--screenshots <thư mục bằng chứng>] [--out <report.md>] [--config .howls-tester.json]
+python "<SKILL_DIR>/scripts/build_report.py" <checklist.xlsx> [--screenshots <thư mục bằng chứng>] [--out <report.md>] [--config .howls-tester.json]
 ```
 
 - Tên mặc định: `report_name` của config (mặc định `Report_{feature}_{date}.md`, `{feature}` = TenChucNang lấy từ tên file sau `Checklist_` / `TestCase_`, `{date}` = yyyymmdd), đặt cạnh file checklist. **Không ghi đè**: đã có file thì thêm `_v2`, `_v3`…
 - Script tìm cột theo **tiêu đề** (Testcase_ID, Tên Test case, Độ ưu tiên, Mức độ nghiêm trọng lỗi, các cột "Lần 1/2/3", Ghi chú, Tên lỗi, Mô tả lỗi, Các bước thực hiện, Người test, Ngày test), không theo vị trí.
-- Testcase_ID tính lại theo công thức cột A (`shared/testcase_id.py`); kết quả tính lại từ các cột "Lần 1/2/3" như công thức cột Q: mỗi môi trường lấy lần test cuối, ưu tiên Fail > N/A > Untested > Pass; không có lần nào → "Chưa test".
+- Testcase_ID tính lại theo công thức cột A (`scripts/testcase_id.py`); kết quả tính lại từ các cột "Lần 1/2/3" như công thức cột Q: mỗi môi trường lấy lần test cuối, ưu tiên Fail > N/A > Untested > Pass; không có lần nào → "Chưa test".
 
 ## 3. Nội dung báo cáo
 

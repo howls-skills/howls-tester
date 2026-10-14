@@ -20,7 +20,7 @@ Cấu hình dự án (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `sit
 1. Xác định: file checklist/test case, sheet cần test, file SRS tương ứng (và đặc tả API nếu test API), menu trên site (web). Thiếu thông tin nào thì hỏi người dùng.
 2. Đọc SRS phần màn hình đang test (giới hạn ký tự, message, quy tắc nghiệp vụ) và các quyết định BA đã có trong sheet `Note` của file (hoặc người dùng cho biết).
 3. **So khớp checklist với SRS trước khi chạy**: liệt kê các case trong checklist mà SRS **không mô tả**, tra tiếp ở sheet `Note` (xem mục 3). Case nào Note cũng không có thì hỏi người dùng gom một lần trước khi test, không để tới lúc chạy mới hỏi lẻ tẻ.
-4. Web: theo `references/conventions.md` mục 3 — Playwright MCP chạy profile trống (`--isolated`), maximize, vào `site_url`; gặp trang đăng nhập thì tự đăng nhập bằng `.howl/tester/.env` (chưa có → hỏi người dùng một lần rồi ghi file). Đăng nhập lỗi hoặc OTP / 2FA / captcha → dừng, để người dùng tự đăng nhập tay rồi mới chạy tiếp.
+4. Web: theo `references/conventions.md` mục 3 — Playwright MCP chạy qua wrapper `.howl/bin/playwright-mcp.sh` (profile bền theo dự án; chưa có → báo chạy `pm-init`), maximize, vào `site_url`; đã đăng nhập sẵn thì bỏ qua, gặp trang đăng nhập thì tự đăng nhập bằng `.howl/tester/.env` (chưa có → hỏi người dùng một lần rồi ghi file). Đăng nhập lỗi hoặc OTP / 2FA / captcha → dừng, để người dùng tự đăng nhập tay rồi mới chạy tiếp.
    API: kiểm tra `api.base_url` và biến môi trường `api.token_env` đã có (chỉ kiểm tra có/không, không in giá trị) theo `references/conventions.md` mục 4.
 5. Tạo folder bằng chứng lỗi `<testlog_dir>/<Nhóm nghiệp vụ>/Screenshots/<Tên menu trên site hoặc nhóm API>/`.
 6. Ghi vào xlsx theo quy tắc ở `references/conventions.md` mục 2 (file có ảnh → không lưu bằng openpyxl, sửa XML, sao lưu `.bak`, nhắc đóng Excel).
@@ -71,6 +71,7 @@ Chạy xong một feature / sheet (hoặc PM yêu cầu) → gom mọi case Fail
 ## 6. `retest <fix-NN>`
 
 1. Đọc `.howl/dev/fixes/fix-NN.md` (dòng Status `fixed`) và batch bug nó trả lời (`answers:` trong frontmatter, thường `bug-NN.md` cùng số).
+   Dòng Status `wontdo` (dev đánh không phải bug / không sửa, lý do ở cột Root cause): không retest, đặt Status bug `wontdo`.
 2. Chạy lại đúng các Testcase_ID đó theo các bước ghi trong batch bug; ghi kết quả vào cột lần test kế tiếp ("Lần 2", "Lần 3"…) ngay sau từng case (mục 4). Mức `carefully`: chạy lại thêm các case High cùng nhóm H1.
 3. Cập nhật Status trong batch bug ngay sau từng case: Pass → `verified`; vẫn Fail → `reopened`, bằng chứng mới hậu tố chữ kế tiếp (`tester-evidence`), cột Actual ghi kết quả mới.
 4. Bug nằm ở mục "Not fixed" của batch fix: giữ `open`, báo PM.
@@ -80,6 +81,6 @@ Chạy xong một feature / sheet (hoặc PM yêu cầu) → gom mọi case Fail
 
 1. Tổng hợp: số case Pass / Fail / N/A / chưa chạy (đang chờ người dùng trả lời mục 3).
 2. Danh sách câu hỏi nghiệp vụ còn treo (nếu có); số câu hỏi – trả lời đã ghi vào sheet Note (mục 3, Bước 3).
-3. Batch bug vừa ghi (đường dẫn, số bug `block` / `major` / `minor`); với `retest`: số `verified` / `reopened` / còn `open`.
+3. Batch bug vừa ghi (đường dẫn, số bug `block` / `major` / `minor`); với `retest`: số `verified` / `reopened` / `wontdo` / còn `open`.
 4. Dữ liệu test còn để lại trên ứng dụng.
 5. Gợi ý chạy skill **`tester-report`** để sinh báo cáo kết quả kiểm thử (.md) và kết luận nghiệm thu.

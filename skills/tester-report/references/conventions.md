@@ -19,7 +19,7 @@ Tester làm **blackbox**: nguồn là SRS, đặc tả API, design BA (tên bả
 | `db` | không | `{ "type": "...", "query_hint": "..." }`: loại DB và cách truy vấn để kiểm tra dữ liệu (VD lệnh client, tên kết nối đã cấu hình sẵn). **Không** ghi mật khẩu | tester-testcase, tester-run |
 | `api` | khi test API | `{ "base_url": "...", "auth": "...", "token_env": "...", "spec": "...", "tool": "..." }`: URL gốc; mô tả cách xác thực (VD `Bearer token`, `API key header X-Api-Key`); **tên biến môi trường** chứa token (không bao giờ ghi token); file đặc tả API (OpenAPI / Postman collection); công cụ gọi API dự án đang dùng (VD `newman`, `httpie`), bỏ trống thì dùng `curl` | tester-testcase, tester-run, tester-evidence |
 | `site_url` | khi test web | URL ứng dụng web cần test | tester-run, tester-evidence |
-| `auth_state` | không | File storage-state của Playwright để giữ phiên đăng nhập web trong cùng run (VD `.auth/state.json`); thêm vào `.gitignore` | tester-run |
+| `auth_state` | không | Tuỳ chọn: file storage-state của Playwright để lưu thêm phiên đăng nhập web (profile bền của dự án đã giữ phiên) (VD `.auth/state.json`); thêm vào `.gitignore` | tester-run |
 | `tmp_dir` | không | Thư mục file tạm (script JS chạy bằng `browser_run_code_unsafe`…), mặc định `.playwright-mcp/tmp` | tester-run, tester-evidence |
 | `report_name` | không | Mẫu tên báo cáo, mặc định `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | tester-report |
 
@@ -66,13 +66,13 @@ File checklist / test case thường có ảnh (sheet "Giao diện", ảnh trong
 
 ## 3. Mở trình duyệt (Playwright MCP, chỉ khi test web)
 
-Mỗi yêu cầu test web chạy trên một **profile trống** (Playwright MCP `--isolated`: profile trong bộ nhớ, mất khi đóng), không đụng trình duyệt / phiên đang mở hay tester khác, không chia sẻ cookie với profile thật của máy.
+Test web chạy trên **profile Chrome bền theo dự án** (không phải profile thật của máy): wrapper của dự án cấp profile `~/.howl/playwright-profiles/<project>`; profile đang bị phiên khác giữ → dùng `<project>-2`, `-3`…; profile không bao giờ bị xoá nên phiên đăng nhập còn giữ giữa các lần chạy. Không đụng trình duyệt / phiên đang mở hay tester khác.
 
-0. Playwright MCP phải chạy với `--isolated`, VD `.mcp.json` của dự án:
+0. Playwright MCP phải chạy qua wrapper `.howl/bin/playwright-mcp.sh` (do `pm-init` của howls-pm cài), VD `.mcp.json` của dự án:
    ```json
-   {"mcpServers":{"playwright":{"command":"npx","args":["@playwright/mcp@latest","--isolated"]}}}
+   {"mcpServers":{"playwright":{"command":"bash","args":[".howl/bin/playwright-mcp.sh"]}}}
    ```
-   Thiếu cờ (`--user-data-dir` trỏ profile thật, hoặc không rõ) → báo người dùng, không chạy test trên profile thật.
+   Chưa có wrapper, MCP trỏ `--user-data-dir` vào profile thật của máy, hoặc không rõ → báo người dùng chạy `pm-init`, không chạy test.
 1. Mở trình duyệt rồi **maximize cửa sổ** qua CDP bằng `browser_run_code_unsafe`:
    ```js
    async (page) => {
@@ -81,7 +81,7 @@ Mỗi yêu cầu test web chạy trên một **profile trống** (Playwright MCP
      await s.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
    }
    ```
-2. Vào `site_url`. Bị chuyển sang trang đăng nhập → **tự đăng nhập** bằng tài khoản test trong `.howl/tester/.env`:
+2. Vào `site_url`. Đã đăng nhập sẵn trong profile (không bị chuyển sang trang đăng nhập) → bỏ qua bước đăng nhập. Bị chuyển sang trang đăng nhập → **tự đăng nhập** bằng tài khoản test trong `.howl/tester/.env`:
    ```dotenv
    HOWL_LOGIN_USER=<tài khoản test>
    HOWL_LOGIN_PASSWORD=<mật khẩu>
@@ -90,7 +90,7 @@ Mỗi yêu cầu test web chạy trên một **profile trống** (Playwright MCP
    - Có → xác định ô tài khoản / mật khẩu / nút đăng nhập bằng `browser_snapshot`, điền, submit, rồi kiểm tra đã rời trang đăng nhập.
    - **Dừng, không thử lại** khi: vẫn ở trang đăng nhập, báo sai tài khoản / mật khẩu, tài khoản bị khoá, hoặc gặp OTP / xác thực 2 bước / captcha / SSO cần thao tác ngoài. Báo người dùng **tự đăng nhập tay** trên cửa sổ trình duyệt đang mở, người dùng báo xong mới chạy tiếp. Sai mật khẩu → hỏi người dùng có muốn cập nhật `.env` không.
    - Không in mật khẩu ra màn hình, checklist, báo cáo, batch bug hay bằng chứng; không chụp ảnh khi form đang chứa mật khẩu.
-3. Có `auth_state`: đăng nhập xong lưu phiên bằng `page.context().storageState({ path: '<auth_state>' })` để dùng lại trong run.
+3. Có `auth_state` (tuỳ chọn, profile bền đã giữ phiên): đăng nhập xong lưu phiên bằng `page.context().storageState({ path: '<auth_state>' })` để dùng lại trong run.
 4. `browser_file_upload` chỉ nhận file nằm trong thư mục làm việc; file ngoài thư mục đó thì dùng `setInputFiles` trong `browser_run_code_unsafe`.
 5. File tạm có thông tin nhạy cảm (mật khẩu tài khoản test) đặt trong `tmp_dir`, **xoá ngay sau khi chạy xong**; không đặt thư mục làm việc (cwd) bên trong thư mục tạm, nếu không lệnh xoá sẽ bị chặn.
 
@@ -119,7 +119,7 @@ checklist: <đường dẫn file .xlsx>
 | XDS-12 | major | <tên lỗi> | 1. …<br>2. … | <theo SRS §…> | <thực tế> | <đường dẫn ảnh / .txt> | open | - |
 ```
 
-- Severity: `block` / `major` / `minor` (`tester-run` mục 5). Status: `open` → `fixed` (theo batch fix của dev) → `verified` / `reopened` (do tester ghi khi `retest`).
-- Batch fix trả lời nằm ở `.howl/dev/fixes/fix-NN.md` (dev ghi, tester chỉ đọc): `Testcase_ID | Root cause | Fix (files) | Regression unit test | Status (fixed)`.
+- Severity: `block` / `major` / `minor` (`tester-run` mục 5). Status: `open` → `fixed` (theo batch fix của dev) → `verified` / `reopened` (do tester ghi khi `retest`); hoặc `open` → `wontdo` (dev đánh không phải bug / không sửa, tester không retest).
+- Batch fix trả lời nằm ở `.howl/dev/fixes/fix-NN.md` (dev ghi, tester chỉ đọc): `Testcase_ID | Root cause | Fix (files) | Regression unit test | Status`, Status ∈ `fixed` | `wontdo` (`wontdo`: cột Root cause ghi lý do). `retest` bỏ qua dòng `wontdo`.
 - Source: `jira:<KEY>` khi case / bug đến từ ticket Jira mà user hoặc brief đưa, còn lại `-`. Batch cũ thiếu cột này coi như `-`.
 - Ô nhiều dòng dùng `<br>`; không ghi token, mật khẩu.

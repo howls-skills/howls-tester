@@ -2,6 +2,13 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [4.0.0] - 2026-10-14
+
+### Changed
+
+- Test web không còn chạy profile trống `--isolated`: Playwright MCP phải chạy qua wrapper `.howl/bin/playwright-mcp.sh` do `pm-init` (howls-pm) cài, mỗi dự án một profile Chrome bền `~/.howl/playwright-profiles/<project>` (bận → `<project>-2`, `-3`…; không xoá). Phiên đăng nhập giữ giữa các lần chạy: đã đăng nhập sẵn thì bỏ qua bước đăng nhập. Thiếu wrapper hoặc MCP trỏ profile thật → báo chạy `pm-init`, không test. `auth_state` thành tuỳ chọn.
+- Batch fix: Status ∈ `fixed` | `wontdo` (dev đánh không phải bug / không sửa). `retest` bỏ qua dòng `wontdo` và đặt Status bug `wontdo`; `tester-report` thêm cột `wontdo`, liệt kê riêng, không tính vào kết luận nghiệm thu.
+
 ## [3.1.1] - 2026-10-12
 
 ### Changed

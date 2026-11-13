@@ -68,9 +68,9 @@ def main():
 
     # 1. checklist
     ck = tmp / "Nhom" / "ABC_Testlog_Checklist_XemDS.xlsx"
-    ck.parent.mkdir()
     (tmp / "spec.json").write_text(json.dumps(spec("checklist", ck), ensure_ascii=False), encoding="utf-8")
-    run(build, tmp / "spec.json")
+    run(build, tmp / "spec.json")                  # tự tạo thư mục cha
+    assert "đã tồn tại" in run(build, tmp / "spec.json", ok=False).stderr   # không ghi đè
     wb = openpyxl.load_workbook(ck)
     assert wb.sheetnames == ["Tổng quan", "Báo cáo kiểm thử", "Xem DS", "Note", "Giao diện"], wb.sheetnames
     ws = wb["Xem DS"]
@@ -100,6 +100,15 @@ def main():
     run(note, tmp / "qa.json")
     d = doc()
     assert len(d) == 2 and d[1]["tra_loi"] == "Có", d
+    q3 = dict(QA, cau_hoi="Có phân trang?", tra_loi="Có")
+    (tmp / "qa.json").write_text(json.dumps({"file": str(ck), "qa": [q3, dict(q3, tra_loi="Không")]}, ensure_ascii=False), encoding="utf-8")
+    run(note, tmp / "qa.json")                     # trùng trong một qa.json: ghi một lần, bản sau cùng
+    d = doc()
+    assert len(d) == 3 and d[2]["tra_loi"] == "Không", d
+    lock = ck.parent / ("~$" + ck.name)            # file khoá Excel = đang mở
+    lock.write_bytes(b"")
+    assert "đang mở" in run(note, tmp / "qa.json", ok=False).stderr
+    lock.unlink()
     print("ok  ghi_note")
 
     # 4. Testcase_ID (dòng H1 không có mã)
@@ -137,9 +146,15 @@ def main():
     assert "Screenshots/Xem danh sách/XDS-2a.png" in md and "XDS-2b.png" in md and "XDS-20.png" not in md
     assert "Screenshots/API Danh mục/XDS-2.txt" in md
     assert "## 4. Cần xác nhận (1)" in md and "| 1 | XDS-3 |" in md and "**THIẾU BẰNG CHỨNG**" in md
-    assert "## 5. Case chưa test (0)" in md and "Sheet Note có 2 câu hỏi" in md and "Tester Mẫu" in md
+    assert "## 5. Case chưa test (0)" in md and "Sheet Note có 3 câu hỏi" in md and "Tester Mẫu" in md
     run(report, ck, "--config", tmp / "none.json")
     assert len(list(ck.parent.glob("Report_XemDS_*_v2.md"))) == 1   # không ghi đè
+    wb = openpyxl.load_workbook(ck)
+    wb["Xem DS"]["M12"] = "Blocked"                # giá trị lạ → Untested + cảnh báo
+    wb.save(ck)
+    p = run(report, ck, "--config", tmp / "none.json", "--out", tmp / "r2.md")
+    md2 = (tmp / "r2.md").read_text(encoding="utf-8")
+    assert "| Xem DS | Xem danh sách | 0 | 2 | 1 | 1 | 0 | 4 |" in md2 and "XDS-1 (Blocked)" in md2 and "XDS-1 (Blocked)" in p.stderr, md2
     if "-v" in sys.argv:
         print(md)
     print("ok  build_report")

@@ -3,10 +3,11 @@
 Cách dùng:
     python build_checklist.py spec.json
 
-Cấu trúc spec.json (xem SKILL.md mục 5; project/author lấy từ .howls-tester.json):
+Cấu trúc spec.json (xem references/build-xlsx.md; project/author lấy từ .howls-tester.json):
 {
   "mode": "checklist",            # hoặc "testcase" (bắt buộc steps; dùng pre/testdata thay cho data)
-  "output": "<testlog_dir>/<Phân hệ>/<file_prefix>Checklist_<TenChucNang>.xlsx",
+  "output": "<testlog_dir>/<business-group>/<file_prefix>Checklist_<TenChucNang>.xlsx",
+  "overwrite": false,             # tuỳ chọn: file đích đã có thì dừng, true = ghi đè (chỉ khi người dùng đồng ý)
   "project": "<tên dự án>",
   "version": "Ver 1",
   "srs": "SRS_<ten>.pdf",
@@ -33,6 +34,7 @@ Cấu trúc spec.json (xem SKILL.md mục 5; project/author lấy từ .howls-te
 import copy
 import json
 import math
+import os
 import sys
 
 import openpyxl
@@ -272,6 +274,9 @@ def fill_sheet(ws, spec, styles, author, date, mode):
 def main(spec_path):
     with open(spec_path, encoding="utf-8") as f:
         spec = json.load(f)
+    if os.path.exists(spec["output"]) and not spec.get("overwrite"):
+        raise SystemExit(f"{spec['output']} đã tồn tại: đặt tên _v<n+1> hoặc thêm \"overwrite\": true vào spec nếu người dùng đồng ý ghi đè.")
+    os.makedirs(os.path.dirname(os.path.abspath(spec["output"])), exist_ok=True)
     wb = build_template()
     tpl = wb["TEMPLATE"]
     styles = {k: [copy.copy(tpl.cell(r, c)._style) for c in range(1, MAXC + 1)]

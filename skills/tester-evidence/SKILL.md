@@ -1,53 +1,73 @@
 ---
 name: tester-evidence
-description: Vai Tester — lưu bằng chứng lỗi khi chạy test blackbox — web (Playwright) chụp ảnh khoanh khung đỏ vào vùng lỗi + ghi chú chữ đỏ ngay trên ảnh; API lưu request + response (mã HTTP, header đã che thông tin xác thực, body) ra file .txt/.json. File đặt tên theo Testcase_ID của case lỗi (VD XDS-12.png, XDS-12a/b/c.png, ADH-3.txt), lưu vào đúng folder Screenshots theo menu / nhóm API; đường dẫn ghi vào cột Evidence path của batch bug. Dùng khi đang chạy checklist/test case (tester-run) gặp case Fail hoặc retest vẫn Fail, khi người dùng nói "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "đánh dấu lỗi lên ảnh", "lưu bằng chứng lỗi API", "lưu response lỗi", hoặc cần thêm khoanh đỏ/ghi chú vào ảnh bug đã chụp. Không dùng cho chẩn đoán nguyên nhân hay log server (dev-bugfix), sự cố sau deploy (devops-monitor).
+description: Tester role — saves bug evidence during blackbox testing. Web (Orca browser or Playwright) — a screenshot with a red box around the failing area + a red text note right on the image; API — request + response (HTTP status, headers with auth masked, body) saved to a .txt/.json file. Files are named after the failing case's Testcase_ID (e.g. XDS-12.png, XDS-12a/b/c.png, ADH-3.txt) and stored in the Screenshots folder of the site menu / API group; the path goes into the Evidence path column of the bug batch. Use while running a checklist/test case (tester-run) when a case fails or still fails on retest, when the user says "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "đánh dấu lỗi lên ảnh", "lưu bằng chứng lỗi API", "lưu response lỗi", or needs a red box / note added to an existing bug screenshot. Not for: root-cause diagnosis or server logs (dev-bugfix), post-deploy incidents (devops-monitor).
 ---
 
-# Bằng chứng lỗi: ảnh khoanh đỏ (web) / request + response (API)
+# Bug evidence: red-boxed screenshot (web) / request + response (API)
 
-`<SKILL_DIR>` = thư mục chứa SKILL.md này; `references/`, `scripts/`, `assets/` tính từ đó. Skill tự đủ, không cần thư mục plugin.
+`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/`, `assets/` are relative to it. The skill is self-contained and needs no plugin folder.
 
-Override dự án: có `.claude/skills/tester-evidence-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
+Project override: if `.claude/skills/tester-evidence-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-Mọi bug phát hiện khi test đều phải có bằng chứng. Web: ảnh có **khung đỏ** bao quanh vùng thông tin lỗi + **ghi chú chữ đỏ** mô tả lỗi, đặt ngay cạnh khung. API: file request + response (mục 3b).
+Every bug found while testing must have evidence. Web: an image with a **red box** around the failing information + a **red text note** describing the bug, right next to the box. API: a request + response file (§ 3b).
 
-Thư mục gốc `testlog_dir` đọc từ `.howls-tester.json` ở thư mục làm việc (schema: `references/conventions.md` mục 1).
+Root folder `testlog_dir` and the browser driver `browser` come from `.howls-tester.json` in the working directory (schema: `references/conventions.md` § 1; driver: § 3).
 
-## 1. Nơi lưu và tên file
+## 1. Location and file name
 
-- Folder: `<testlog_dir>/<Nhóm nghiệp vụ>/Screenshots/<Tên menu trên site hoặc nhóm API>/` — web: tên folder giống **tên menu** hiển thị trên site; API: tên nhóm tài nguyên (tên sheet) (VD `<testlog_dir>/6. Văn hóa - xã hội/Screenshots/Duyệt khu dân cư văn hóa/`). Tạo folder ngay đầu buổi test.
-- Tên file (ảnh hoặc bằng chứng API) = **Testcase_ID** (cột A) của case bị lỗi trong sheet đang test, **không** đánh số BUG-01, BUG-02… VD đang test sheet "Xem DS", case `XDS-12` lỗi → `XDS-12.png`.
-- Một lỗi cần nhiều ảnh → thêm hậu tố chữ theo thứ tự bước: `XDS-12a.png`, `XDS-12b.png`, `XDS-12c.png` (khi đó không dùng file `XDS-12.png` không hậu tố).
-- Giữ nguyên ID đúng như hiển thị trong checklist (tiền tố ở ô F2 của sheet + `-` + số), không tự đổi `-` thành `_`.
-- Cột A là công thức nên không đọc thẳng được giá trị → tra ID bằng script:
+- Folder: `<testlog_dir>/<business-group>/Screenshots/<Tên menu trên site hoặc nhóm API>/` — web: folder name equals the **menu name** shown on the site; API: the resource group name (sheet name) (e.g. `<testlog_dir>/6. Văn hóa - xã hội/Screenshots/Duyệt khu dân cư văn hóa/`). Create the folder at the start of the test session.
+- File name (image or API evidence) = **Testcase_ID** (column A) of the failing case in the sheet under test, **never** BUG-01, BUG-02… E.g. testing sheet "Xem DS", case `XDS-12` fails → `XDS-12.png`.
+- One bug needs several images → add a letter suffix in step order: `XDS-12a.png`, `XDS-12b.png`, `XDS-12c.png` (then no unsuffixed `XDS-12.png`).
+- Keep the ID exactly as shown in the checklist (prefix in cell F2 of the sheet + `-` + number); never turn `-` into `_`.
+- Column A is a formula, so its value cannot be read directly → look up the ID with the script:
   ```
   python "<SKILL_DIR>/scripts/testcase_id.py" <checklist.xlsx> "<Tên sheet>" ["từ khóa tên case" | số dòng]
   ```
-  In ra `dòng <n>  <Testcase_ID>  <Tên test case>`. Đối chiếu đúng dòng của case đang test trước khi đặt tên.
-- Nhiều case cùng một lỗi gốc → mỗi case Fail vẫn có ảnh riêng theo ID của case đó.
-- Luôn dùng đường dẫn tuyệt đối, dấu `/`.
+  Prints `dòng <n>  <Testcase_ID>  <Tên test case>`. Check it is the row of the case under test before naming.
+- Several cases with the same root cause → each Fail case still gets its own image under its own ID.
+- Always absolute paths, `/` separators.
 
-## 2. Cách chụp (ưu tiên — overlay trên trình duyệt)
+## 2. Capture (preferred)
 
-1. Tái hiện lỗi trên trang, giữ nguyên trạng thái lỗi (toast/thông báo biến mất nhanh → chụp ngay sau thao tác, có thể gộp thao tác + chụp trong cùng một lần `browser_run_code_unsafe`).
-2. Xác định vùng cần khoanh bằng `browser_snapshot` → chọn selector Playwright (`text=...`, `role=button[name="Lưu"]`, css, `xpath=...`).
-3. Đọc `<SKILL_DIR>/scripts/annotate_overlay.js`, copy hàm vào tham số `code` của `mcp__playwright__browser_run_code_unsafe`, chỉ sửa khối **CẤU HÌNH**:
-   - `OUT`: đường dẫn ảnh, tên file = Testcase_ID (mục 1).
-   - `MARKS`: mỗi vùng lỗi một phần tử `{ selector, note }`, hoặc `{ box: {x,y,width,height}, note }` nếu không bắt được selector.
-   - `FULL_PAGE: true` khi lỗi nằm ngoài khung nhìn (VD lưới dài).
-   Script tự cuộn tới vùng lỗi, vẽ khung đỏ + ghi chú đỏ (nhiều vùng thì tự đánh số (1), (2)…), chụp, rồi **gỡ overlay** khỏi trang để không ảnh hưởng thao tác test tiếp theo.
-4. `Read` lại file ảnh để kiểm tra: khung đúng vùng lỗi, ghi chú đọc được, không che mất nội dung lỗi. Sai thì chỉnh selector/`box` và chụp lại (ghi đè).
+Reproduce the bug on the page and keep the failing state (toasts/messages vanish fast → capture right after the action). Then follow the branch of the driver in use.
 
-## 3. Ảnh đã chụp sẵn (chưa có khoanh đỏ)
+### Orca
+
+1. Get the box of the failing element in CSS pixels:
+   ```
+   orca eval --page <id> --expression "JSON.stringify((r=>({x:r.x,y:r.y,w:r.width,h:r.height}))(document.querySelector('<css>').getBoundingClientRect()))" --json
+   ```
+   A block element (`<p>`, `<div>`) is as wide as its container: to box only its text, measure a Range instead — `(()=>{const g=document.createRange();g.selectNodeContents(document.querySelector('<css>'));const r=g.getBoundingClientRect();return JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height})})()`.
+   Element outside the viewport → `orca scrollintoview --page <id> --element @eN` first, then measure. No usable CSS selector → `orca screenshot --page <id> --annotate` labels the refs on the image to help estimate the box.
+2. `orca screenshot --page <id>` → copy the printed file to `<folder>/<Testcase_ID>.png` (§ 1).
+3. Draw the red box + red note:
+   ```
+   python "<SKILL_DIR>/scripts/annotate_image.py" <Testcase_ID>.png <Testcase_ID>.png --mark "x,y,w,h|<ghi chú>" [--mark ...]
+   ```
+   Coordinates match because Orca's image is in CSS pixels. With `orca full-screenshot` add `window.scrollX` / `window.scrollY` to `x` / `y`.
+4. `Read` the image to verify: box on the failing area, note readable, bug content not hidden. Wrong → adjust the box and redo (overwrite).
+
+### Playwright (overlay in the browser)
+
+1. Toasts that vanish fast → combine action + capture in one `browser_run_code_unsafe` call.
+2. Find the area to box with `browser_snapshot` → pick a Playwright selector (`text=...`, `role=button[name="Lưu"]`, css, `xpath=...`).
+3. Read `<SKILL_DIR>/scripts/annotate_overlay.js`, copy the function into the `code` parameter of `mcp__playwright__browser_run_code_unsafe`, edit only the **CẤU HÌNH** block:
+   - `OUT`: image path, file name = Testcase_ID (§ 1).
+   - `MARKS`: one element per failing area `{ selector, note }`, or `{ box: {x,y,width,height}, note }` when no selector works.
+   - `FULL_PAGE: true` when the bug is outside the viewport (e.g. a long grid).
+   The script scrolls to the area, draws the red box + red note (several areas are numbered (1), (2)…), captures, then **removes the overlay** so later test actions are unaffected.
+4. `Read` the image to verify: box on the failing area, note readable, bug content not hidden. Wrong → adjust selector/`box` and capture again (overwrite).
+
+## 3. Existing screenshot (no red box yet)
 
 ```
 python "<SKILL_DIR>/scripts/annotate_image.py" <ảnh gốc> <ảnh ra> --mark "x,y,rộng,cao|Ghi chú lỗi" [--mark ...]
 ```
-Toạ độ tính theo pixel trên ảnh (xem ảnh bằng `Read` để ước lượng). Ảnh ra trùng ảnh gốc để ghi đè. Cần Pillow.
+Coordinates are image pixels (view the image with `Read` to estimate). Output equal to input overwrites it. Needs Pillow.
 
-## 3b. Bằng chứng lỗi API (request + response)
+## 3b. API bug evidence (request + response)
 
-Case API Fail → lưu `<Testcase_ID>.txt` (hoặc `.json`) cùng folder, cùng quy tắc tên / hậu tố `a/b/c` như ảnh (VD lỗi cần 2 request: `ADH-3a.txt`, `ADH-3b.txt`). Nội dung:
+API case Fail → save `<Testcase_ID>.txt` (or `.json`) in the same folder, same naming / `a/b/c` suffix rules as images (e.g. a bug needing 2 requests: `ADH-3a.txt`, `ADH-3b.txt`). Content:
 
 ```
 # <Testcase_ID> — <Tên case>
@@ -68,19 +88,19 @@ HTTP <mã> <mô tả>
 <body (JSON format đẹp nếu được)>
 ```
 
-- Che mọi giá trị nhạy cảm bằng `***`: header `Authorization`, `Cookie`, `Set-Cookie`, API key, mật khẩu / token trong body hoặc query.
-- `curl -sS -i` cho sẵn dòng trạng thái + header + body của response; ghi file bằng tool Write (không `echo` token ra màn hình).
-- Body quá lớn (> ~200 dòng): giữ phần chứng minh lỗi, ghi `… (rút gọn)`.
+- Mask every sensitive value with `***`: headers `Authorization`, `Cookie`, `Set-Cookie`, API keys, passwords / tokens in the body or query.
+- `curl -sS -i` gives the status line + headers + body of the response; write the file with the Write tool (never `echo` a token to the screen).
+- Body too large (> ~200 lines): keep the part proving the bug, write `… (rút gọn)`.
 
-## 4. Quy tắc khoanh và ghi chú
+## 4. Boxing and note rules
 
-- Khoanh **đúng vùng thông tin lỗi** (ô nhập, thông báo/toast, ô trên lưới, nút, cột dữ liệu) — không khoanh cả trang hay cả form.
-- Lỗi liên quan nhiều chỗ (VD nhập ở form, sai ở lưới) → khoanh từng chỗ, mỗi chỗ một ghi chú.
-- Ghi chú ngắn gọn, tiếng Việt, theo mẫu: `Lỗi: <thực tế> — Mong đợi (SRS): <kết quả đúng>`. Mong đợi lấy theo SRS/BA (SRS là chuẩn, không theo hành vi hệ thống).
-- Case chưa chắc là lỗi (cần BA xác nhận) → ghi chú bắt đầu bằng `Cần xác nhận:` thay vì `Lỗi:`.
-- Không để lộ mật khẩu/token trên ảnh; nếu có, khoanh tránh và che bằng `box` trống trước khi gửi.
+- Box **exactly the failing information** (input field, message/toast, grid cell, button, data column) — never the whole page or form.
+- Bug spans several places (e.g. entered in a form, wrong in the grid) → box each place, one note each.
+- Short Vietnamese note in the template `Lỗi: <thực tế> — Mong đợi (SRS): <kết quả đúng>`. The expected part follows the SRS/BA (the SRS is the standard, not system behaviour).
+- Not sure it is a bug (needs BA confirmation) → the note starts with `Cần xác nhận:` instead of `Lỗi:`.
+- Never expose passwords/tokens on the image; if present, box around them and cover them with an empty `box` before sending.
 
-## 5. Sau khi chụp
+## 5. After capturing
 
-- Ghi tên file bằng chứng (= Testcase_ID) vào ghi chú của case Fail. **Không điền cột Mã bug** — cột này để người dùng tự điền tay.
-- Đường dẫn file bằng chứng (nhiều file cách nhau `, `) ghi vào cột **Evidence path** của dòng bug trong batch `.howl/tester/batches/bug-NN.md` (`references/conventions.md` mục 5). Skill `tester-report` tự gắn ảnh / file bằng chứng theo Testcase_ID khi sinh báo cáo.
+- Write the evidence file name (= Testcase_ID) into the note of the Fail case. **Never fill the Mã bug column** — the user fills it by hand.
+- The evidence path (several files separated by `, `) goes into the **Evidence path** column of the bug row in batch `.howl/tester/batches/bug-NN.md` (`references/conventions.md` § 5). Skill `tester-report` attaches images / evidence files by Testcase_ID when it builds the report.

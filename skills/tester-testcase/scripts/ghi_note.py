@@ -10,7 +10,7 @@ Cách dùng:
 
 qa.json là một object (hoặc danh sách object, mỗi object một file):
 {
-  "file": "<testlog_dir>/<Phân hệ>/<file_prefix>Checklist_<TenChucNang>.xlsx",
+  "file": "<testlog_dir>/<business-group>/<file_prefix>Checklist_<TenChucNang>.xlsx",
   "qa": [
     {"chuc_nang": "Khu dân cư văn hóa > Phê duyệt khu dân cư văn hóa > Xem danh sách",
      "cau_hoi": "Danh sách sắp xếp theo tiêu chí nào? SRS không ghi.",
@@ -21,7 +21,8 @@ qa.json là một object (hoặc danh sách object, mỗi object một file):
      "case": "XDS-25, XDS-26"}          # Testcase_ID thêm / sửa theo câu trả lời
   ]
 }
-Câu hỏi đã có trong Note (trùng Chức năng + Câu hỏi) thì cập nhật đúng dòng đó, không thêm dòng mới.
+Câu hỏi đã có trong Note (trùng Chức năng + Câu hỏi) thì cập nhật đúng dòng đó, không thêm dòng mới;
+trùng ngay trong qa.json thì ghi một lần (lấy bản sau cùng). File đang mở trong Excel (có file khoá ~$<tên>.xlsx) → dừng.
 """
 import datetime
 import json
@@ -249,13 +250,18 @@ def doc_note(path):
 
 def ghi_note(path, qa):
     """Ghi / cập nhật danh sách câu hỏi – trả lời vào sheet Note. Trả về (số dòng thêm, số dòng cập nhật)."""
-    qa = [q for q in qa if _norm(q.get("cau_hoi"))]
+    key = lambda q: (_norm(q.get("chuc_nang")), _norm(q.get("cau_hoi")))  # noqa: E731
+    # trùng Chức năng + Câu hỏi trong cùng qa.json: ghi một lần, lấy bản sau cùng
+    qa = list({key(q): q for q in qa if _norm(q.get("cau_hoi"))}.values())
     if not qa:
         return 0, 0
+    opened = os.path.exists(os.path.join(os.path.dirname(path), "~$" + os.path.basename(path)))  # file khoá của Excel
     try:
         with open(path, "r+b"):
             pass
     except PermissionError:
+        opened = True
+    if opened:
         raise SystemExit(f"Không ghi được {path}: file đang mở trong Excel. Đóng file rồi chạy lại.")
 
     today = datetime.date.today().strftime("%d/%m/%Y")
@@ -295,9 +301,8 @@ def ghi_note(path, qa):
     n_new = n_upd = 0
     pending = []
     for q in qa:
-        key = (_norm(q.get("chuc_nang")), _norm(q.get("cau_hoi")))
-        if key in existing:                         # câu hỏi đã ghi: cập nhật đúng dòng đó
-            r = existing[key]
+        if key(q) in existing:                      # câu hỏi đã ghi: cập nhật đúng dòng đó
+            r = existing[key(q)]
             entry = _entry(rows[r])
             for k, _, _ in COLS[1:]:
                 if str(q.get(k) or "").strip():
@@ -315,7 +320,6 @@ def ghi_note(path, qa):
             if entry["tra_loi"] and not entry["ngay"]:
                 entry["ngay"] = today
             pending.append(entry)
-            existing[key] = None
             n_new += 1
 
     if pending:

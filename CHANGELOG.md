@@ -2,6 +2,32 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [4.1.0] - 2026-11-13
+
+### Added
+
+- Test web bằng trình duyệt **Orca** (ưu tiên, chạy được từ mọi agent CLI qua shell): mỗi dự án một profile `howl-<project>` scope `isolated` (không bao giờ test trên profile `default` nhập từ Chrome thật), một tab mỗi tester, đặt viewport thay cho bước maximize, OTP / 2FA / captcha / SSO / passkey thì người dùng đăng nhập tay trên tab Orca và phiên giữ trong profile. Playwright MCP thành phương án dự phòng (Claude: `.mcp.json` do `pm-init` ghi; codex và agy: `install.sh --playwright` của repo marketplace, wrapper `~/.howl/bin/playwright-mcp.sh`; tester song song ghim profile bằng `HOWL_PW_PROFILE`).
+- Khoá `browser` (`orca` | `playwright`) trong `.howls-tester.json`; không khai báo thì dùng `orca` khi `orca status --json` báo runtime sẵn sàng, ngược lại `playwright`; dòng `Browser:` trong brief của PM thắng. Thiếu `site_url` thì lấy `envs.test.url` trong `.howl/config.yaml`.
+- `tester-evidence`: nhánh Orca — đo khung phần tử lỗi bằng `orca eval`, chụp `orca screenshot`, vẽ khung đỏ + ghi chú đỏ bằng `annotate_image.py` (ảnh tính theo CSS pixel nên toạ độ khớp).
+- `tester-run`: `argument-hint`; checklist có môi trường / viewport thứ hai thì đặt viewport (hoặc thiết bị) trước khi chạy các cột đó.
+
+### Changed
+
+- Link cài đặt và link repo trỏ về GitHub (`github.com/howls-skills`, nguồn chuẩn); scm là bản dự phòng.
+- Hướng dẫn trong SKILL.md, reference và `CLAUDE.md` chuyển sang tiếng Anh; nội dung sản phẩm (tiêu đề cột, tên sheet, mẫu ghi chú, bảng Note, batch bug) và thông báo script giữ tiếng Việt.
+- `tester-testcase`: hướng dẫn bằng tiếng Anh, tách thành `references/note-qa.md`, `writing-rules.md`, `build-xlsx.md`, `audit.md` (SKILL.md ≤ 200 dòng).
+- `tester-run retest`: trước khi chạy, đặt Status `fixed` trong batch bug cho mọi dòng batch fix trả lời `fixed`, rồi mới đánh `verified` / `reopened` theo từng case.
+- Thống nhất placeholder thư mục `<business-group>` (trước đây lẫn `<Phân hệ>` và `<Nhóm nghiệp vụ>`).
+- Script chạy bằng `python` (Python 3 có openpyxl, Pillow tuỳ chọn); máy không có lệnh `python` thì dùng `python3`.
+
+### Fixed
+
+- "Thư mục làm việc" của Tester là gốc dự án (git top level) kể cả khi pane tester được mở ở `<root>/.howl`; trước đây đường dẫn tương đối có thể rơi vào `.howl/.howl/`.
+- Tiêu đề batch bug là `# Bug batch bug-NN — <feature slug>`, khớp `handoff.md` của pm-orchestrate; trước đây thiếu slug nên `pm-bug-sync export <slug>` không lọc được batch của tester.
+- `build_checklist.py` không còn ghi đè file đã có và tự tạo thư mục cha.
+- `ghi_note.py` phát hiện file khoá Excel `~$…xlsx` (file đang mở) và không còn lỗi khi gặp câu hỏi lặp lại.
+- `build_report.py` không còn tính giá trị kết quả lạ là Pass.
+
 ## [4.0.0] - 2026-10-14
 
 ### Changed

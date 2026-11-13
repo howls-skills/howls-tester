@@ -1,86 +1,88 @@
 ---
 name: tester-run
-description: Vai Tester — chạy test blackbox theo checklist / test case .xlsx trên ứng dụng đang chạy (web bằng Playwright, API bằng HTTP), ghi kết quả Pass/Fail/N/A vào file ngay sau từng case, gom case Fail thành batch bug `.howl/tester/batches/bug-NN.md` gửi PM, và `retest <fix-NN>` chạy lại các bug dev đã sửa theo batch fix `.howl/dev/fixes/fix-NN.md`. Dùng khi người dùng hoặc PM nói "chạy test", "test checklist", "chạy test case", "test màn hình …", "test API", "test feature đã ready", "retest fix-NN", "kiểm tra lại bug đã sửa", hoặc đưa file checklist/test case + SRS và muốn có kết quả test. Lệnh `run <file.xlsx> [<sheet>]` · `retest <fix-NN>`. Không dùng cho viết test case (tester-testcase), unit test hay sửa bug (dev-implement, dev-bugfix), đọc source code, deploy môi trường test (devops-deploy).
+description: Tester role — runs blackbox tests from a checklist / test case .xlsx against the running application (web via the Orca browser or Playwright, API via HTTP), writes Pass/Fail/N/A into the file right after each case, gathers Fail cases into the bug batch `.howl/tester/batches/bug-NN.md` for the PM, and `retest <fix-NN>` re-runs the bugs the dev fixed per the fix batch `.howl/dev/fixes/fix-NN.md`. Use when the user or PM says "chạy test", "test checklist", "chạy test case", "test màn hình …", "test API", "test feature đã ready", "retest fix-NN", "kiểm tra lại bug đã sửa", or hands over a checklist/test case file + SRS and wants results. Commands: `run <file.xlsx> [<sheet>]` · `retest <fix-NN>`. Not for: writing test cases (tester-testcase), unit tests or bug fixing (dev-implement, dev-bugfix), reading source code, deploying the test environment (devops-deploy).
+argument-hint: run <file.xlsx> [<sheet>] | retest <fix-NN>
 ---
 
-# Chạy test theo checklist / test case
+# Run tests from a checklist / test case
 
-`<SKILL_DIR>` = thư mục chứa SKILL.md này; `references/`, `scripts/`, `assets/` tính từ đó. Skill tự đủ, không cần thư mục plugin.
+`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/`, `assets/` are relative to it. The skill is self-contained and needs no plugin folder.
 
-Override dự án: có `.claude/skills/tester-run-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
+Project override: if `.claude/skills/tester-run-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-Thực thi từng case trong file checklist/test case trên ứng dụng đang chạy (web/API), đối chiếu với **SRS (chuẩn)** + quyết định BA, ghi kết quả vào file ngay sau từng case. **Blackbox**: không đọc source code, không đoán nguyên nhân lỗi; chỉ ghi thao tác, mong đợi, thực tế, bằng chứng.
+Execute each case of the checklist/test case file on the running application (web/API), compare with the **SRS (the standard)** + BA decisions, and write the result into the file right after each case. **Blackbox**: never read source code, never guess the cause of a bug; record only actions, expected, actual, evidence.
 
-Trong run của `pm-orchestrate`: chỉ test feature PM đã đánh dấu `ready` (đã deploy lên môi trường test); nhiều module chạy song song thì mỗi pane một file checklist, không ghi chung một file.
+In a `pm-orchestrate` run: test only features the PM marked `ready` (deployed to the test environment); when several modules run in parallel, one checklist file per pane, never a shared file.
 
-Cấu hình dự án (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `site_url`, `auth_state`; API: `api`; kiểm tra DB: `db`) đọc từ `.howls-tester.json` ở thư mục làm việc; thiếu thì hỏi một lần rồi ghi file. Schema và quy ước chung: `references/conventions.md`.
+Project config (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `site_url`, `browser`, `auth_state`; API: `api`; DB checks: `db`) comes from `.howls-tester.json` in the working directory; missing → ask once, then write the file. Schema and shared rules: `references/conventions.md`.
 
-## 1. Chuẩn bị
+## 1. Prepare
 
-1. Xác định: file checklist/test case, sheet cần test, file SRS tương ứng (và đặc tả API nếu test API), menu trên site (web). Thiếu thông tin nào thì hỏi người dùng.
-2. Đọc SRS phần màn hình đang test (giới hạn ký tự, message, quy tắc nghiệp vụ) và các quyết định BA đã có trong sheet `Note` của file (hoặc người dùng cho biết).
-3. **So khớp checklist với SRS trước khi chạy**: liệt kê các case trong checklist mà SRS **không mô tả**, tra tiếp ở sheet `Note` (xem mục 3). Case nào Note cũng không có thì hỏi người dùng gom một lần trước khi test, không để tới lúc chạy mới hỏi lẻ tẻ.
-4. Web: theo `references/conventions.md` mục 3 — Playwright MCP chạy qua wrapper `.howl/bin/playwright-mcp.sh` (profile bền theo dự án; chưa có → báo chạy `pm-init`), maximize, vào `site_url`; đã đăng nhập sẵn thì bỏ qua, gặp trang đăng nhập thì tự đăng nhập bằng `.howl/tester/.env` (chưa có → hỏi người dùng một lần rồi ghi file). Đăng nhập lỗi hoặc OTP / 2FA / captcha → dừng, để người dùng tự đăng nhập tay rồi mới chạy tiếp.
-   API: kiểm tra `api.base_url` và biến môi trường `api.token_env` đã có (chỉ kiểm tra có/không, không in giá trị) theo `references/conventions.md` mục 4.
-5. Tạo folder bằng chứng lỗi `<testlog_dir>/<Nhóm nghiệp vụ>/Screenshots/<Tên menu trên site hoặc nhóm API>/`.
-6. Ghi vào xlsx theo quy tắc ở `references/conventions.md` mục 2 (file có ảnh → không lưu bằng openpyxl, sửa XML, sao lưu `.bak`, nhắc đóng Excel).
+1. Identify: the checklist/test case file, the sheet to test, the matching SRS (and the API spec for API tests), the site menu (web). Ask the user for anything missing.
+2. Read the SRS section of the screen under test (length limits, messages, business rules) and the BA decisions already in the file's `Note` sheet (or given by the user).
+3. **Match the checklist against the SRS before running**: list checklist cases the SRS **does not describe**, then look them up in the `Note` sheet (§ 3). Cases Note does not cover either → ask the user in one batch before testing, not one by one during the run.
+4. Web: open the browser with the driver chosen per `references/conventions.md` § 3 (Orca § 3a preferred, Playwright § 3b fallback): project profile, viewport / maximize, go to `site_url`; already logged in → skip, login page → log in automatically with `.howl/tester/.env` (missing → ask the user once, then write the file). Login error or OTP / 2FA / captcha → stop, let the user log in by hand, then continue.
+   When the checklist has a second test environment / viewport (e.g. a mobile or device column), set it per § 3a (`orca viewport … --mobile`, `orca set device`) or Playwright's equivalent (`browser_resize`) before running those columns.
+   API: check that `api.base_url` and the environment variable `api.token_env` exist (presence only, never print the value) per `references/conventions.md` § 4.
+5. Create the evidence folder `<testlog_dir>/<business-group>/Screenshots/<Tên menu trên site hoặc nhóm API>/`.
+6. Write to the xlsx per `references/conventions.md` § 2 (file with images → do not save with openpyxl, edit the XML, back up `.bak`, remind the user to close Excel).
 
-## 2. Chạy từng case
+## 2. Run each case
 
-- Chạy lần lượt theo thứ tự trong sheet. Tra Testcase_ID bằng `python "<SKILL_DIR>/scripts/testcase_id.py" <checklist.xlsx> "<Tên sheet>" ["từ khóa" | số dòng]`.
-- Kết quả mong đợi lấy theo **SRS/BA**, không theo hành vi hệ thống đang có; lệch ⇒ theo SRS (là lỗi).
-- Case web: thao tác trên trình duyệt bằng Playwright MCP.
-- Case API: gọi HTTP theo `references/conventions.md` mục 4 — dùng `api.tool` nếu dự án đã chọn, không thì `curl` (hoặc `python` `urllib.request`); đối chiếu mã HTTP, header, body với kết quả mong đợi. Token đọc từ biến môi trường `api.token_env`; **không in, không lưu** token / mật khẩu ở bất cứ đâu.
-- Case kiểm tra DB: truy vấn theo `db.query_hint` (chỉ câu `SELECT`); không có thông tin DB thì hỏi người dùng hoặc để trống kết quả và ghi chú "Chưa kiểm tra DB".
-- Không sửa/xóa dữ liệu trên ứng dụng khi người dùng chưa cho phép; dữ liệu test tự tạo dùng tiền tố `TESTCLAUDExx` và dọn sau khi xong (báo lại cái nào không xóa được).
-- Case Fail → lưu bằng chứng bằng skill **`tester-evidence`**: web chụp ảnh khung đỏ + ghi chú đỏ; API lưu request + response ra file `.txt` / `.json`; tên file = Testcase_ID.
+- Run in sheet order. Look up the Testcase_ID with `python "<SKILL_DIR>/scripts/testcase_id.py" <checklist.xlsx> "<Tên sheet>" ["từ khóa" | số dòng]`.
+- The expected result comes from the **SRS/BA**, not from current system behaviour; a mismatch ⇒ the SRS wins (it is a bug).
+- Web case: act in the browser with the driver chosen per `references/conventions.md` § 3.
+- API case: call HTTP per `references/conventions.md` § 4 — `api.tool` when the project chose one, otherwise `curl` (or `python` `urllib.request`); compare HTTP status, headers and body with the expected result. The token comes from the environment variable `api.token_env`; **never print or store** tokens / passwords anywhere.
+- DB check case: query per `db.query_hint` (`SELECT` only); no DB info → ask the user, or leave the result empty and note "Chưa kiểm tra DB".
+- Never change/delete data in the application without the user's permission; self-created test data uses the prefix `TESTCLAUDExx` and is cleaned up afterwards (report anything that could not be deleted).
+- Fail case → save evidence with skill **`tester-evidence`**: web, a screenshot with a red box + red note; API, request + response saved to a `.txt` / `.json` file; file name = Testcase_ID.
 
-## 3. Case có trong checklist nhưng SRS không có — KHÔNG tự đánh N/A
+## 3. Case in the checklist but not in the SRS — NEVER mark N/A on your own
 
-- Nếu một case trong checklist/test case mà SRS **không mô tả** chức năng/quy tắc đó → **không được tự động đánh N/A**, cũng không tự suy ra luồng để đánh Pass/Fail.
-- **Bước 1 — tìm ở sheet `Note`** của chính file checklist/test case (sheet ghi chú nghiệp vụ, quyết định BA…). Đọc toàn bộ sheet, kể cả ảnh/ghi chú nếu có (file có ảnh → chỉ đọc, không lưu lại bằng openpyxl). Tìm thấy luồng cho case đó → chạy theo Note, ghi chú kết quả dẫn nguồn "theo sheet Note" khi case Fail/N/A.
-- **Bước 2 — Note không có (hoặc sheet trống/không có sheet Note, hoặc Note mơ hồ/mâu thuẫn với SRS)** → **hỏi lại người dùng luồng nghiệp vụ** của case đó (trong run của `pm-orchestrate`: hỏi PM, PM chuyển BA). Mỗi câu hỏi ghi rõ: sheet + Testcase_ID + tên case, màn hình/chức năng/control, SRS đã kiểm tra ở mục/trang nào mà không thấy, hành vi thực tế đang thấy trên ứng dụng (nếu đã xem).
-- Để trống kết quả các case này cho tới khi người dùng trả lời. Sau khi có câu trả lời: chạy theo luồng người dùng xác nhận; chỉ đánh N/A khi **người dùng xác nhận** case không áp dụng.
-- **Bước 3 — ghi câu hỏi + câu trả lời vào sheet `Note`**: mỗi câu hỏi nghiệp vụ / phân tích tài liệu mà người dùng đã trả lời phải được ghi vào sheet Note của chính file đang test (bảng `CÂU HỎI PHÂN TÍCH TÀI LIỆU – TRẢ LỜI`: STT | Chức năng | Câu hỏi | Hệ thống hiện tại | Đề xuất | Trả lời | Ngày trả lời | Case liên quan), bằng `python "<SKILL_DIR>/scripts/ghi_note.py" qa.json` (quy tắc và mẫu `qa.json`: skill `tester-testcase` mục 1b). Cột "Case liên quan" = Testcase_ID của case đã hỏi. Script sửa XML trực tiếp nên không mất ảnh; nhắc người dùng đóng file trong Excel. Lần chạy sau tra lại ở Bước 1, không hỏi lại câu đã có trong Note.
+- If a checklist/test case case covers a function/rule the SRS **does not describe** → **never mark it N/A automatically**, and never infer a flow to mark Pass/Fail.
+- **Step 1 — look in the `Note` sheet** of the same checklist/test case file (business notes, BA decisions…). Read the whole sheet, including images/notes if any (file with images → read only, never save with openpyxl). Flow found for the case → run it per Note, citing "theo sheet Note" in the note when the case is Fail/N/A.
+- **Step 2 — Note has nothing (or the sheet is empty/missing, or Note is vague/contradicts the SRS)** → **ask the user for the business flow** of that case (in a `pm-orchestrate` run: ask the PM, who forwards to BA). Each question states: sheet + Testcase_ID + case name, screen/function/control, which SRS section/page was checked without finding it, the actual behaviour seen in the application (if already looked at).
+- Leave these results empty until the user answers. After the answer: run the flow the user confirmed; mark N/A only when the **user confirms** the case does not apply.
+- **Step 3 — write question + answer into the `Note` sheet**: every business / document-analysis question the user answered goes into the Note sheet of the file under test (table `CÂU HỎI PHÂN TÍCH TÀI LIỆU – TRẢ LỜI`: STT | Chức năng | Câu hỏi | Hệ thống hiện tại | Đề xuất | Trả lời | Ngày trả lời | Case liên quan), with `python "<SKILL_DIR>/scripts/ghi_note.py" qa.json` (rules and the `qa.json` template: skill `tester-testcase`, `references/note-qa.md`). Column "Case liên quan" = the Testcase_ID asked about. The script edits the XML directly so images survive; remind the user to close the file in Excel. Next runs look it up in Step 1 and never re-ask a question already in Note.
 
-## 4. Ghi kết quả vào file — ngay sau từng case
+## 4. Write results to the file — right after each case
 
-Xong một case là ghi kết quả của case đó vào file rồi mới sang case sau (không dồn tới cuối sheet), để phiên bị ngắt hay pane khác đọc vẫn thấy đúng tiến độ. File sinh bằng `build_checklist.py` (chưa có ảnh) ghi bằng openpyxl; file có ảnh theo `references/conventions.md` mục 2.
+Finish a case, write its result into the file, then move on (never batch until the end of the sheet), so an interrupted session or another pane sees the true progress. Files generated by `build_checklist.py` (no images yet) are written with openpyxl; files with images per `references/conventions.md` § 2.
 
-| Cột | Quy tắc |
+| Column | Rule |
 |---|---|
-| Kết quả (Chrome "Lần 1", thường cột J; lần test lại ghi "Lần 2", "Lần 3") | `Pass` / `Fail` / `N/A` (N/A chỉ khi người dùng đã xác nhận — mục 3) |
-| Ghi chú | **Case Pass: để trống, không điền ghi chú.** Case Fail: mô tả ngắn thực tế vs mong đợi (SRS) + tên file bằng chứng (Testcase_ID). Case chưa chắc là lỗi: bắt đầu bằng `Cần xác nhận:`. Case N/A: lý do người dùng xác nhận. |
-| Tên lỗi / Mô tả lỗi / Các bước thực hiện (nhóm cột của bug, sau "Ghi chú") | Chỉ case Fail: tên lỗi ngắn; mô tả thực tế vs mong đợi (SRS); các bước đánh số để tái hiện (API: method, URL, body, mã HTTP nhận được). Skill `tester-report` lấy bảng lỗi từ các cột này. |
-| Mức độ nghiêm trọng lỗi | Case Fail: đề xuất mức độ (VD Fatal / Medium / Cosmetic) nếu người dùng muốn; không chắc thì để trống. |
-| **Mã bug** | **Không điền.** Cột này để người dùng tự điền tay (mã bug trên hệ thống quản lý lỗi của dự án). |
-| Người test / Ngày test | `tester` trong config / ngày chạy (dd/mm/yyyy), hoặc theo người dùng cung cấp. |
+| Kết quả (Chrome "Lần 1", usually column J; retests go to "Lần 2", "Lần 3") | `Pass` / `Fail` / `N/A` (N/A only when the user confirmed — § 3) |
+| Ghi chú | **Pass: leave empty, no note.** Fail: short actual vs expected (SRS) + evidence file name (Testcase_ID). Not sure it is a bug: start with `Cần xác nhận:`. N/A: the reason the user confirmed. |
+| Tên lỗi / Mô tả lỗi / Các bước thực hiện (bug column group, after "Ghi chú") | Fail only: short bug name; actual vs expected (SRS); numbered steps to reproduce (API: method, URL, body, HTTP status received). Skill `tester-report` builds the bug table from these columns. |
+| Mức độ nghiêm trọng lỗi | Fail: suggest a severity (e.g. Fatal / Medium / Cosmetic) if the user wants; unsure → leave empty. |
+| **Mã bug** | **Never fill.** The user fills this column by hand (bug ID in the project's bug tracker). |
+| Người test / Ngày test | `tester` from the config / run date (dd/mm/yyyy), or as the user provides. |
 
-Tìm cột theo **tiêu đề** ở dòng header, không giả định vị trí cột.
+Find columns by **header text** in the header row; never assume positions.
 
-## 5. Gom batch bug
+## 5. Gather the bug batch
 
-Chạy xong một feature / sheet (hoặc PM yêu cầu) → gom mọi case Fail chưa nằm trong batch nào thành **một** file `.howl/tester/batches/bug-NN.md` (`NN` = số kế tiếp, 2 chữ số), định dạng ở `references/conventions.md` mục 5. Status ban đầu `open`.
+After a feature / sheet (or when the PM asks) → gather every Fail case not yet in a batch into **one** file `.howl/tester/batches/bug-NN.md` (`NN` = next number, 2 digits), format per `references/conventions.md` § 5. Initial Status `open`.
 
-- Mỗi case Fail một dòng; nhiều case cùng một lỗi gốc vẫn mỗi case một dòng (blackbox, không gộp theo phỏng đoán nguyên nhân).
-- Severity: `block` = luồng chính không dùng được, mất / sai dữ liệu, lộ dữ liệu hoặc vượt quyền; `major` = sai quy tắc nghiệp vụ, validate, thông báo, trạng thái; `minor` = giao diện, chính tả, case Low.
-- Case `Cần xác nhận:` không vào batch bug: là câu hỏi SRS, báo PM (→ BA) kèm Testcase_ID.
-- Cột Source: case / bug đến từ ticket Jira mà user hoặc brief đưa → `jira:<KEY>`; còn lại `-`.
-- Báo PM đường dẫn batch + số bug theo severity; không gửi thẳng cho dev.
+- One row per Fail case; several cases with the same root cause still get one row each (blackbox, never merge by guessed cause).
+- Severity: `block` = main flow unusable, data lost / wrong, data leak or privilege bypass; `major` = wrong business rule, validation, message, state; `minor` = UI, spelling, Low cases.
+- `Cần xác nhận:` cases do not go into the bug batch: they are SRS questions, report them to the PM (→ BA) with the Testcase_ID.
+- Source column: case / bug from a Jira ticket given by the user or the brief → `jira:<KEY>`; otherwise `-`.
+- Tell the PM the batch path + bug count per severity; never send it straight to the dev.
 
 ## 6. `retest <fix-NN>`
 
-1. Đọc `.howl/dev/fixes/fix-NN.md` (dòng Status `fixed`) và batch bug nó trả lời (`answers:` trong frontmatter, thường `bug-NN.md` cùng số).
-   Dòng Status `wontdo` (dev đánh không phải bug / không sửa, lý do ở cột Root cause): không retest, đặt Status bug `wontdo`.
-2. Chạy lại đúng các Testcase_ID đó theo các bước ghi trong batch bug; ghi kết quả vào cột lần test kế tiếp ("Lần 2", "Lần 3"…) ngay sau từng case (mục 4). Mức `carefully`: chạy lại thêm các case High cùng nhóm H1.
-3. Cập nhật Status trong batch bug ngay sau từng case: Pass → `verified`; vẫn Fail → `reopened`, bằng chứng mới hậu tố chữ kế tiếp (`tester-evidence`), cột Actual ghi kết quả mới.
-4. Bug nằm ở mục "Not fixed" của batch fix: giữ `open`, báo PM.
-5. Lỗi mới phát hiện khi retest → batch bug mới (mục 5), không chèn vào batch cũ.
+1. Read `.howl/dev/fixes/fix-NN.md` and the bug batch it answers (`answers:` in the frontmatter, usually `bug-NN.md` with the same number). Before running, set Status `fixed` in the bug batch for every row the fix batch answers as `fixed`.
+   Rows with Status `wontdo` (dev marks not a bug / will not fix, reason in the Root cause column): do not retest, set the bug Status `wontdo`.
+2. Re-run exactly those Testcase_IDs following the steps in the bug batch; write results into the next retest column ("Lần 2", "Lần 3"…) right after each case (§ 4). Level `carefully`: also re-run the High cases of the same H1 group.
+3. Update Status in the bug batch right after each case: Pass → `verified`; still Fail → `reopened`, new evidence with the next letter suffix (`tester-evidence`), the Actual column holds the new result.
+4. Bugs in the fix batch's "Not fixed" section: keep `open`, tell the PM.
+5. New bugs found during retest → a new bug batch (§ 5), never inserted into the old one.
 
-## 7. Báo cáo sau khi chạy
+## 7. Report after the run
 
-1. Tổng hợp: số case Pass / Fail / N/A / chưa chạy (đang chờ người dùng trả lời mục 3).
-2. Danh sách câu hỏi nghiệp vụ còn treo (nếu có); số câu hỏi – trả lời đã ghi vào sheet Note (mục 3, Bước 3).
-3. Batch bug vừa ghi (đường dẫn, số bug `block` / `major` / `minor`); với `retest`: số `verified` / `reopened` / `wontdo` / còn `open`.
-4. Dữ liệu test còn để lại trên ứng dụng.
-5. Gợi ý chạy skill **`tester-report`** để sinh báo cáo kết quả kiểm thử (.md) và kết luận nghiệm thu.
+1. Totals: Pass / Fail / N/A / not run (waiting for the user's answer, § 3).
+2. Business questions still open (if any); number of questions – answers written to the Note sheet (§ 3, Step 3).
+3. The bug batch just written (path, `block` / `major` / `minor` counts); for `retest`: counts of `verified` / `reopened` / `wontdo` / still `open`.
+4. Test data left in the application.
+5. Suggest running skill **`tester-report`** to produce the test result report (.md) and the acceptance verdict.

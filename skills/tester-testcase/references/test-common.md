@@ -1,28 +1,28 @@
-# Thư viện case dùng chung (từ TEST_common.xlsx)
+# Shared case library (from TEST_common.xlsx)
 
-Nguồn: `assets/TEST_common.xlsx` (bản gốc của tester; có bản mới thì chép đè vào đây và cập nhật file này).
-TEST_common chỉ là **file case mẫu**: dùng để tham khảo cách kiểm tra rồi viết lại cho đúng control và SRS, không chép nguyên. File này tóm tắt các case **bổ sung** so với `bo-case-chuan.md`, sắp theo **kiểu control / chức năng**. Cần xem đủ các bước chi tiết thì mở sheet gốc ghi ở mỗi mục.
+Source: `assets/TEST_common.xlsx` (the tester's original; when a new version arrives, overwrite it there and update this file).
+TEST_common is only a **sample case file**: use it to see how to test, then rewrite for the actual control and SRS, never copy it as is. This file summarises the cases that **add to** `bo-case-chuan.md`, ordered by **control type / function**. For the full detailed steps, open the source sheet named in each section.
 
-## Cách dùng
+## How to use
 
-1. Viết từng control theo SRS. Với mỗi control, lấy **bộ case chuẩn** (`bo-case-chuan.md`) trước, rồi xem mục tương ứng ở file này để **bổ sung các case còn thiếu**.
-2. **Chỉ lấy khi màn hình có control / chức năng đó**, và chỉ lấy case phù hợp với ràng buộc SRS của control. Ví dụ: combobox có danh sách cố định thì không lấy case "dữ liệu lấy từ danh mục"; màn hình không có checkbox chọn tất cả thì bỏ case đó.
-3. **Không chép nguyên văn** kiểu test case của TEST_common. Viết lại theo phong cách checklist:
-   - B: tên case ngắn;
-   - C: dữ liệu mẫu (lấy ví dụ trong ngoặc ở bảng dưới);
-   - D: các bước, chỉ ghi cho case High hoặc khi các bước không hiển nhiên;
-   - F: kết quả mong đợi.
-4. Chỗ TEST_common ghi **"thông báo hợp lý"** thì thay bằng **câu thông báo nguyên văn trong SRS**. SRS không có câu thông báo thì ghi "Hiển thị thông báo lỗi, không lưu" và đưa vào "Câu hỏi cho BA".
-5. Thay placeholder: `[T]` là tên trường, `[N]` là số chữ số thập phân, `<Tên form>`, `<Tên lưới>` là tên theo SRS.
-6. **Giữ các case kiểm tra DB** (quan trọng). Mọi thao tác làm thay đổi dữ liệu đều phải có case kiểm tra DB, viết theo mục "Kiểm tra DB" trong SKILL.md.
-7. Các bước kiểm tra nối tiếp của **cùng một hành vi** gộp thành 1 case. Kết quả mong đợi ghi nhiều ý gạch đầu dòng.
-8. Không thêm case đã có trong `bo-case-chuan.md`.
-9. Độ ưu tiên theo quy tắc trong SKILL.md (TEST_common phần lớn để trống).
+1. Write control by control per the SRS. For each control, take the **standard set** (`bo-case-chuan.md`) first, then check the matching section here to **add the missing cases**.
+2. **Only when the screen has that control / function**, and only cases that fit the control's SRS constraints. E.g. a combobox with a fixed list does not take the "dữ liệu lấy từ danh mục" case; a screen without a select-all checkbox drops that case.
+3. **Do not copy** TEST_common's test-case wording verbatim. Rewrite in checklist style:
+   - B: short case name;
+   - C: sample data (the examples in parentheses in the tables below);
+   - D: per SKILL § 0 (checklist leaves D empty, test case fills D for every case);
+   - F: expected result.
+4. Where TEST_common says **"thông báo hợp lý"**, use the **verbatim SRS message**. If the SRS has no message, write "Hiển thị thông báo lỗi, không lưu" and add it to "Câu hỏi cho BA".
+5. Replace placeholders: `[T]` is the field name, `[N]` the number of decimal digits, `<Tên form>`, `<Tên lưới>` the names from the SRS.
+6. **Keep the DB-check cases** (important). Every data-changing action must have a DB-check case, written per "DB check" in `writing-rules.md`.
+7. Consecutive checks of **the same behaviour** merge into 1 case, with several bullet points in the expected result.
+8. Do not add cases already in `bo-case-chuan.md`.
+9. Priority per `writing-rules.md` (TEST_common mostly leaves it empty).
 
 ---
 
-## 1. Form nhập liệu (màn Thêm / Sửa), sheet `VAL_FORM`
-Đặt vào nhóm của control liên quan. Case của toàn form đặt ngay sau "Check giao diện".
+## 1. Input form (Thêm / Sửa screens), sheet `VAL_FORM`
+Put each case in the group of the related control. Whole-form cases go right after "Check giao diện".
 
 | Case | Kết quả mong đợi | Ưu tiên |
 |---|---|---|
@@ -35,8 +35,8 @@ TEST_common chỉ là **file case mẫu**: dùng để tham khảo cách kiểm 
 | (từng trường text) Nhập tiếng Việt có dấu rồi Lưu | Lưu và hiển thị đúng, không lỗi font | Medium |
 | (trường read-only) Nhập dữ liệu | Không cho nhập | High |
 
-## 2. Trường ngày tháng, sheet `VAL_DATE`
-Chọn đúng **một định dạng** theo SRS.
+## 2. Date field, sheet `VAL_DATE`
+Pick exactly **one format** per the SRS.
 
 | Định dạng | Case không hợp lệ (dữ liệu cột C) |
 |---|---|
@@ -45,9 +45,9 @@ Chọn đúng **một định dạng** theo SRS.
 | yyyy | Sai định dạng: `dd/mm/yyyy, mm/yyyy, text…`<br>Năm không hợp lệ: `0000, -109` |
 | dd/mm | Sai định dạng: `dd/mm/yyyy, mm/yyyy, yyyy…`<br>Không hợp lệ: `30/02, 11/13, -1/-3, 00/00` |
 
-Kết quả mong đợi: không cho nhập, hoặc báo lỗi theo SRS và focus vào trường lỗi. Hợp lệ: gõ tay và chọn calendar đều lưu, hiển thị đúng.
+Expected result — invalid: không cho nhập, hoặc báo lỗi theo SRS và focus vào trường lỗi. Valid: gõ tay và chọn calendar đều lưu, hiển thị đúng.
 
-**Cặp Từ ngày – Đến ngày** (sheet `COMMON_FUNCT`), đặt trong nhóm của trường "Đến ngày":
+**Từ ngày – Đến ngày pair** (sheet `COMMON_FUNCT`), in the group of the "Đến ngày" field:
 
 | Case | Kết quả mong đợi |
 |---|---|
@@ -55,9 +55,9 @@ Kết quả mong đợi: không cho nhập, hoặc báo lỗi theo SRS và focus
 | Từ ngày = Đến ngày | Lưu / tìm thành công |
 | Từ ngày > Đến ngày | Báo lỗi theo SRS (VD “Từ ngày không được lớn hơn Đến ngày”), không lưu |
 
-## 3. Trường số, sheet `VAL_NUMBER`
+## 3. Number field, sheet `VAL_NUMBER`
 
-**Số nguyên dương:**
+**Positive integer:**
 
 | Case (dữ liệu) | Kết quả mong đợi |
 |---|---|
@@ -66,7 +66,7 @@ Kết quả mong đợi: không cho nhập, hoặc báo lỗi theo SRS và focus
 | Nhập số thập phân (`12.3; 13,4`) | Không cho nhập |
 | Nhập chữ / ký tự đặc biệt (`@ # $ \ *`) / khoảng trắng | Không cho nhập |
 
-**Số thập phân tối đa [N] chữ số sau dấu phẩy:**
+**Decimal with at most [N] digits after the separator:**
 
 | Case (dữ liệu) | Kết quả mong đợi |
 |---|---|
@@ -75,14 +75,14 @@ Kết quả mong đợi: không cho nhập, hoặc báo lỗi theo SRS và focus
 | Nhập số có 0 thừa (`00.12, 12.00, 012.0`) | Lưu và hiển thị đã bỏ 0 thừa (`0.12, 12, 12`) |
 | Nhập số âm / chữ / ký tự đặc biệt / toàn khoảng trắng | Không cho nhập hoặc báo lỗi |
 
-## 4. Trường email, sheet `VAL_NUMBER` (mục EMAIL)
+## 4. Email field, sheet `VAL_NUMBER` (EMAIL section)
 
-- **Hợp lệ (lưu được):** `email@domain.com`, `firstname.lastname@domain.com`, `email@subdomain.domain.com`, `firstname+lastname@domain.com`, `email@123.123.123.123`, `1234567890@domain.com`, `email@domain-one.com`, `_______@domain.com`, `firstname-lastname@domain.com`
-- **Không hợp lệ (báo sai định dạng, không lưu):** `plainaddress`, `@domain.com`, `email.domain.com`, `email@domain@domain.com`, `.email@domain.com`, `email.@domain.com`, `email..email@domain.com`, `あいうえお@domain.com`, `email@domain.com (Joe Smith)`, `email@domain`, `email@-domain.com`, `email@111.222.333.44444`, `email@domain..com`
+- **Valid (saves):** `email@domain.com`, `firstname.lastname@domain.com`, `email@subdomain.domain.com`, `firstname+lastname@domain.com`, `email@123.123.123.123`, `1234567890@domain.com`, `email@domain-one.com`, `_______@domain.com`, `firstname-lastname@domain.com`
+- **Invalid (format error, not saved):** `plainaddress`, `@domain.com`, `email.domain.com`, `email@domain@domain.com`, `.email@domain.com`, `email.@domain.com`, `email..email@domain.com`, `あいうえお@domain.com`, `email@domain.com (Joe Smith)`, `email@domain`, `email@-domain.com`, `email@111.222.333.44444`, `email@domain..com`
 
-Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". Danh sách dữ liệu ghi ở cột C, không tách mỗi mẫu thành 1 case.
+Write 2 cases: "Nhập email hợp lệ" and "Nhập email sai định dạng". The data list goes in column C; do not make one case per sample.
 
-## 5. Dropdown / combobox, sheet `COMMON_FUNCT`, `VAL_control khác`
+## 5. Dropdown / combobox, sheets `COMMON_FUNCT`, `VAL_control khác`
 
 | Case | Khi nào lấy | Kết quả mong đợi |
 |---|---|---|
@@ -100,7 +100,7 @@ Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". 
 | Checkbox "chọn tất cả" ở đầu lưới | Chọn / bỏ chọn toàn bộ bản ghi **của trang đang hiển thị** | High |
 | Textarea: nhập nội dung có xuống dòng rồi Lưu | Lưu và hiển thị đúng như khi nhập (giữ xuống dòng) | Medium |
 
-## 7. Lưới danh sách và phân trang, sheet `VAL_control khác`
+## 7. List grid and pagination, sheet `VAL_control khác`
 
 | Case | Kết quả mong đợi | Ưu tiên |
 |---|---|---|
@@ -111,9 +111,9 @@ Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". 
 | Phân trang sau khi Xem / Sửa (đang ở trang N > 1) | Quay lại vẫn ở trang N (hoặc theo SRS) | Medium |
 | Phân trang sau khi Xoá (đang ở trang N > 1) | Vẫn ở trang N, tổng số giảm; xoá bản ghi cuối của trang cuối thì lùi về trang trước | Medium |
 
-## 8. File đính kèm và import, sheet `UPLOAD`
+## 8. Attachments and import, sheet `UPLOAD`
 
-**Bổ sung cho bộ file chuẩn:**
+**Additions to the standard file set:**
 
 | Case | Kết quả mong đợi | Ưu tiên |
 |---|---|---|
@@ -125,7 +125,7 @@ Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". 
 | Mở hộp chọn file rồi không chọn file | Không tải lên, không lỗi | Low |
 | Chọn lại file khác (trường chỉ nhận 1 file) | Hiển thị file mới, file cũ bị thay thế | Medium |
 
-**Import dữ liệu từ Excel** (chỉ khi màn hình có chức năng import):
+**Excel data import** (only when the screen has an import function):
 
 | Case | Kết quả mong đợi |
 |---|---|
@@ -138,9 +138,9 @@ Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". 
 | Dữ liệu sai kiểu (chữ vào cột số, số âm, ký tự đặc biệt) | Báo lỗi đúng dòng / cột |
 | File sai mẫu (thiếu hoặc đổi thứ tự cột) | Báo lỗi theo SRS |
 
-## 9. Tìm kiếm, sheet `TIMKIEM`, `BAOMAT`
+## 9. Search, sheets `TIMKIEM`, `BAOMAT`
 
-**Bổ sung cho bộ tìm kiếm chuẩn:**
+**Additions to the standard search set:**
 
 | Case (dữ liệu) | Kết quả mong đợi | Ưu tiên |
 |---|---|---|
@@ -151,7 +151,7 @@ Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". 
 | Nhập `<script>alert("XSS")</script>` (Reflected XSS) | Không bật alert, hiển thị đúng dạng text | High |
 | Đang ở trang N > 1 rồi tìm kiếm | Kết quả đúng, quay về trang 1 | Medium |
 
-## 10. Các nút chức năng, sheet `COMMON_FUNCT`
+## 10. Function buttons, sheet `COMMON_FUNCT`
 
 **Thêm mới / Lưu:**
 
@@ -179,7 +179,7 @@ Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". 
 | Xem bản ghi có dữ liệu ở tất cả các trường | Hiển thị đúng mọi trường |
 | Xem bản ghi chỉ có dữ liệu ở trường bắt buộc | Trường không có dữ liệu hiển thị trống (không hiện null/undefined) |
 
-**Xoá** (bổ sung cho bộ popup chuẩn):
+**Xoá** (additions to the standard popup set):
 
 | Case | Khi nào lấy | Kết quả mong đợi |
 |---|---|---|
@@ -196,8 +196,8 @@ Viết 2 case: "Nhập email hợp lệ" và "Nhập email sai định dạng". 
 | Làm mới sau khi nhập hoặc chọn bản ghi | Mọi trường về giá trị mặc định theo SRS |
 | Hủy khi chưa nhập / đã nhập | Đóng form, không lưu, danh sách không đổi |
 
-## 11. Phân quyền, phiên đăng nhập, sheet `BAOMAT_QD854`, `COMMON_FUNCT`
-Chỉ lấy khi SRS có mô tả phân quyền cho màn hình, hoặc người dùng yêu cầu kiểm thử bảo mật.
+## 11. Permissions, login session, sheets `BAOMAT_QD854`, `COMMON_FUNCT`
+Only when the SRS describes permissions for the screen, or the user asks for security testing.
 
 | Case | Kết quả mong đợi |
 |---|---|
@@ -207,8 +207,8 @@ Chỉ lấy khi SRS có mô tả phân quyền cho màn hình, hoặc người d
 | Hết thời gian timeout rồi thao tác / F5 | Chuyển về trang đăng nhập |
 | Đăng xuất ở 1 tab rồi thao tác ở tab khác | Chuyển về trang đăng nhập |
 
-## 12. Màn đăng nhập / tài khoản / mật khẩu, sheet `MATKHAU`, `BAOMAT_QD854`
-**Chỉ dùng cho màn hình đăng nhập, tạo tài khoản, đổi hoặc quên mật khẩu.** Khi đó mở sheet gốc và lấy đủ các nhóm:
+## 12. Login / account / password screens, sheets `MATKHAU`, `BAOMAT_QD854`
+**Only for login, account creation, change or forgotten password screens.** Then open the source sheet and take every group:
 - Tên đăng nhập: chỉ chữ, số, gạch dưới; có dấu cách, unicode, ký tự đặc biệt, hoặc đã tồn tại thì báo lỗi.
 - Mật khẩu:
   - Hiển thị dạng `*`, icon con mắt, không cho copy ra ngoài.

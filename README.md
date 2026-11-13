@@ -1,6 +1,6 @@
 # howls-tester
 
-Plugin Claude Code gồm **4 skill vai Tester (blackbox)**, dùng chung được cho nhiều dự án với ứng dụng **web và/hoặc API**, mọi ngôn ngữ / tech stack: viết checklist / test case Excel từ SRS hoặc đặc tả API theo mức test, chạy test trên ứng dụng đang chạy (web bằng Playwright, API bằng HTTP) và ghi kết quả ngay từng case, gom batch bug + retest theo batch fix của dev, lưu bằng chứng lỗi (ảnh khoanh đỏ, request + response), sinh báo cáo kết quả kiểm thử + kết luận nghiệm thu. Tester không đọc source code. Mọi thứ riêng của từng dự án (tên dự án, loại ứng dụng, mức test, tiền tố file, tester, URL web, base URL API, cách truy vấn DB) nằm trong file `.howls-tester.json` ở thư mục làm việc. Đầu ra (checklist, bằng chứng lỗi, báo cáo) mặc định ghi vào `.howl/tester/` (đổi bằng khoá `testlog_dir`); batch bug luôn ở `.howl/tester/batches/`.
+Plugin Claude Code gồm **4 skill vai Tester (blackbox)**, dùng chung được cho nhiều dự án với ứng dụng **web và/hoặc API**, mọi ngôn ngữ / tech stack: viết checklist / test case Excel từ SRS hoặc đặc tả API theo mức test, chạy test trên ứng dụng đang chạy (web bằng trình duyệt Orca, dự phòng Playwright; API bằng HTTP) và ghi kết quả ngay từng case, gom batch bug + retest theo batch fix của dev, lưu bằng chứng lỗi (ảnh khoanh đỏ, request + response), sinh báo cáo kết quả kiểm thử + kết luận nghiệm thu. Tester không đọc source code. Mọi thứ riêng của từng dự án (tên dự án, loại ứng dụng, mức test, tiền tố file, tester, URL web, base URL API, cách truy vấn DB) nằm trong file `.howls-tester.json` ở thư mục làm việc. Đầu ra (checklist, bằng chứng lỗi, báo cáo) mặc định ghi vào `.howl/tester/` (đổi bằng khoá `testlog_dir`); batch bug luôn ở `.howl/tester/batches/`.
 
 ## Skill
 
@@ -17,21 +17,25 @@ Project override: có `.claude/skills/<skill>-x-*/SKILL.md` trong dự án thì 
 
 ## Cài đặt
 
+Cách khuyến nghị: script `install.sh` của repo marketplace [`github.com/howls-skills/howls-skills-marketplace`](https://github.com/howls-skills/howls-skills-marketplace) (thêm `--playwright` để đăng ký Playwright MCP cho codex và agy). Hoặc cài plugin trực tiếp cho Claude Code:
+
 ```bash
-claude plugin marketplace add https://scm.howlpendragon.io.vn/howls-skills/howls-skills.git
+claude plugin marketplace add https://github.com/howls-skills/howls-skills-marketplace.git
 claude plugin install howls-tester@howls-skills
 ```
 
 Yêu cầu:
 
-- Python 3 có `openpyxl` (mọi script xlsx) và `Pillow` (chỉ `annotate_image.py`), VD conda base: `conda install openpyxl pillow` hoặc `pip install openpyxl pillow`. Lệnh `python` trong SKILL.md phải trỏ tới Python này.
-- Test web: Playwright MCP (`mcp__playwright__*`) chạy qua wrapper `.howl/bin/playwright-mcp.sh` do `pm-init` (howls-pm) cài, cho `tester-run` và `tester-evidence`: mỗi dự án một profile Chrome bền `~/.howl/playwright-profiles/<project>` (phiên khác đang giữ → `<project>-2`, `-3`…; không xoá, giữ phiên đăng nhập giữa các lần), VD `.mcp.json` của dự án:
+- Python 3 có `openpyxl` (mọi script xlsx) và `Pillow` (chỉ `annotate_image.py`), VD conda base: `conda install openpyxl pillow` hoặc `pip install openpyxl pillow`. Lệnh `python` trong SKILL.md phải trỏ tới Python này; máy không có lệnh `python` thì skill dùng `python3`.
+- Test web (`tester-run`, `tester-evidence`): chọn trình duyệt theo khoá `browser` trong `.howls-tester.json`; không khai báo thì dùng Orca khi app Orca đang chạy (`orca status --json`), ngược lại Playwright. Dòng `Browser:` trong brief của PM thắng.
+  - **Orca (ưu tiên)**: cần app Orca và CLI `orca` (trên PATH hoặc `/Applications/Orca.app/Contents/Resources/bin/orca`); chạy được từ mọi agent CLI (claude, codex, agy) qua shell. Mỗi dự án một profile `howl-<project>` scope `isolated`, tạo một lần; không bao giờ test trên profile `default` (nhập từ Chrome thật của máy). Mỗi tester một tab, không đụng tab khác.
+  - **Playwright MCP (dự phòng)**: chạy qua wrapper, mỗi dự án một profile Chrome bền `~/.howl/playwright-profiles/<project>` (phiên khác đang giữ → `<project>-2`, `-3`…; không xoá). Ai đăng ký server: Claude — `.mcp.json` của dự án do `pm-init` (howls-pm) ghi; codex và agy — scope user, do `install.sh --playwright` của repo marketplace đăng ký với wrapper `~/.howl/bin/playwright-mcp.sh`. Tester chạy song song ghim profile bằng biến môi trường `HOWL_PW_PROFILE`. Phiên không có server Playwright → skill báo cần chạy lệnh nào, không test.
 
-  ```json
-  {"mcpServers":{"playwright":{"command":"bash","args":[".howl/bin/playwright-mcp.sh"]}}}
-  ```
+    ```json
+    {"mcpServers":{"playwright":{"command":"bash","args":[".howl/bin/playwright-mcp.sh"]}}}
+    ```
 
-  Đã đăng nhập sẵn trong profile thì bỏ qua bước đăng nhập; chưa thì tester tự đăng nhập bằng tài khoản test trong `.howl/tester/.env` (`HOWL_LOGIN_USER`, `HOWL_LOGIN_PASSWORD`; lần đầu hỏi rồi ghi file, quyền `0600`, thêm vào `.gitignore`). Đăng nhập lỗi hoặc OTP / 2FA → dừng, người dùng tự đăng nhập tay.
+  Đã đăng nhập sẵn trong profile thì bỏ qua bước đăng nhập; chưa thì tester tự đăng nhập bằng tài khoản test trong `.howl/tester/.env` (`HOWL_LOGIN_USER`, `HOWL_LOGIN_PASSWORD`; lần đầu hỏi rồi ghi file, quyền `0600`, thêm vào `.gitignore`). Đăng nhập lỗi hoặc OTP / 2FA / captcha / SSO / passkey → dừng, người dùng tự đăng nhập tay (Orca: trên chính tab đang mở, phiên giữ trong profile).
 - Test API: `curl` (hoặc công cụ dự án khai báo ở `api.tool`); token đặt trong biến môi trường, config chỉ ghi tên biến.
 - Đọc SRS PDF: `pdftotext` (poppler) hoặc tool Read của Claude.
 
@@ -40,13 +44,13 @@ Yêu cầu:
 Cài vào dự án (bản gốc ở `.agents/skills/`: codex và agy đọc trực tiếp, claude qua symlink `.claude/skills/`):
 
 ```bash
-npx skills add https://scm.howlpendragon.io.vn/howls-skills/howls-tester.git -a claude-code -a codex -a antigravity-cli -y
+npx skills add https://github.com/howls-skills/howls-tester.git -a claude-code -a codex -a antigravity-cli -y
 ```
 
 Cài global (bản gốc `~/.agents/skills`, symlink sang `~/.claude/skills`, `~/.codex/skills`): thêm `-g`.
 
 ```bash
-npx skills add https://scm.howlpendragon.io.vn/howls-skills/howls-tester.git -a claude-code -a codex -a antigravity-cli -y -g
+npx skills add https://github.com/howls-skills/howls-tester.git -a claude-code -a codex -a antigravity-cli -y -g
 ```
 
 agy global: agy không đọc `~/.gemini/antigravity-cli/skills`; tạo một lần (thư mục config dùng chung cho mọi account hag):
@@ -78,7 +82,7 @@ Tạo `.howls-tester.json` ở thư mục làm việc của dự án (hoặc đ�
 ```
 .claude-plugin/plugin.json   version nguồn
 skills/<skill>/SKILL.md      4 skill (+ references/, scripts/, assets/)
-shared/conventions.md        schema .howls-tester.json, quy tắc sửa xlsx, mở trình duyệt, gọi API, batch bug
+shared/conventions.md        schema .howls-tester.json, quy tắc sửa xlsx, trình duyệt (Orca / Playwright), gọi API, batch bug
 shared/testcase_id.py        tính Testcase_ID theo công thức cột A
 tests/smoke_test.py          chạy thật các script trên file mẫu
 ```

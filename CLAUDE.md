@@ -1,26 +1,26 @@
 # howls-tester
 
-Plugin Claude Code độc lập (4 skill vai Tester trong `skills/`, script dùng chung trong `shared/`); marketplace `howls-skills` ở repo riêng: https://scm.howlpendragon.io.vn/howls-skills/howls-skills.git.
+Standalone Claude Code plugin (4 Tester-role skills in `skills/`, shared sources in `shared/`); the `howls-skills` marketplace lives in its own repo: https://github.com/howls-skills/howls-skills-marketplace.git.
 
-## Nguồn version
+## Version source
 
 - `.claude-plugin/plugin.json` → `version`.
-- Sau khi release: sync `version` của entry `howls-tester` trong `.claude-plugin/marketplace.json` của repo marketplace.
+- After a release: sync the `version` of the `howls-tester` entry in `.claude-plugin/marketplace.json` of the marketplace repo.
 
-## Quy tắc bump version + changelog (bắt buộc)
+## Version bump + changelog rules (mandatory)
 
-- Mọi commit sửa nội dung ⇒ cùng commit đó nâng version + thêm mục `CHANGELOG.md`. Không bump khi chỉ sửa `CLAUDE.md`, `.gitignore`.
-- Semver: patch = fix, docs, refactor không đổi hành vi; minor = thêm skill/reference/flag/tính năng, đổi hành vi tương thích ngược; major = đổi schema JSON (spec, `qa.json`, `.howls-tester.json`), tên config, tên skill, flag CLI, hành vi mặc định, template Excel.
-- Nhiều thay đổi một commit ⇒ lấy mức cao nhất, bump một lần.
-- Mục changelog: `## [x.y.z] - YYYY-MM-DD` (ngày hôm nay, ISO), nhóm `### Added / Changed / Fixed / Removed`, mỗi dòng nói việc gì thay đổi cho người dùng.
-- Trước khi commit: chạy `conda run -n base python tests/smoke_test.py` (Python 3 có openpyxl + Pillow).
-- Sau khi commit: `git tag v<version>`.
-- Commit message theo Conventional Commits, tiếng Việt.
+- Every commit that changes content ⇒ the same commit bumps the version and adds a `CHANGELOG.md` entry. No bump when only `CLAUDE.md` or `.gitignore` changes.
+- Semver: patch = fix, docs, refactor with no behaviour change; minor = new skill/reference/flag/feature, backward-compatible behaviour change; major = changing a JSON schema (spec, `qa.json`, `.howls-tester.json`), a config name, a skill name, a CLI flag, default behaviour, or the Excel template.
+- Several changes in one commit ⇒ take the highest level, bump once.
+- Changelog entry: `## [x.y.z] - YYYY-MM-DD` (today, ISO), groups `### Added / Changed / Fixed / Removed`, each line says what changed for the user.
+- Before committing: run `conda run -n base python tests/smoke_test.py` (Python 3 with openpyxl + Pillow).
+- After committing: `git tag v<version>`.
+- Commit messages follow Conventional Commits, in Vietnamese.
 
-## Quy ước
+## Conventions
 
-- Nội dung SKILL.md, reference, thông báo script: tiếng Việt có dấu đầy đủ.
-- Không ghi tên dự án, URL, tên người, đường dẫn máy cụ thể vào skill: mọi thứ riêng của dự án nằm trong `.howls-tester.json` của người dùng (schema: `shared/conventions.md`).
-- Skill tự đủ, không dùng `${CLAUDE_PLUGIN_ROOT}`: SKILL.md gọi `<SKILL_DIR>/scripts/...`, đọc `references/conventions.md`. Nguồn dùng chung ở `shared/` (và `ghi_note.py` của tester-testcase) được chép vào từng skill: sửa nguồn rồi `python tests/smoke_test.py --sync`.
-- Tên skill `tester-<chức năng>` = tên thư mục; mỗi skill có 1 dòng nạp override dự án `.claude/skills/<skill>-x-*` (quy tắc đặt tên: `pm-evolve` của howls-pm, `references/constitution.md`). Đổi tên thư mục skill ⇒ sửa mọi `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` và `tests/smoke_test.py`.
-- Tester làm blackbox: không đọc / sửa source code, không viết unit test, không sửa SRS. Định dạng batch bug ở `shared/conventions.md` mục 5 phải khớp `references/handoff.md` của `pm-orchestrate` (howls-pm).
+- SKILL.md, references and CLAUDE.md in English; deliverable content (checklist headers, sheet names, note templates, report text) and script messages stay Vietnamese with full diacritics; README + CHANGELOG follow DOC_LANG (Vietnamese).
+- Do not put project names, URLs, personal names or machine paths in skills: everything project-specific lives in the user's `.howls-tester.json` (schema: `shared/conventions.md`).
+- Skills are self-contained: SKILL.md calls `<SKILL_DIR>/scripts/...` and reads `references/conventions.md`. Shared sources in `shared/` (and `ghi_note.py` of tester-testcase) are copied into each skill: edit the source, then `python tests/smoke_test.py --sync`.
+- Skill name `tester-<function>` = folder name; each skill has one line loading the project override `.claude/skills/<skill>-x-*` (naming rules: `pm-evolve` of howls-pm, `references/constitution.md`). Renaming a skill folder ⇒ update `tests/smoke_test.py`.
+- The tester works blackbox: never reads / edits source code, writes no unit tests, never edits the SRS. The bug batch format in `shared/conventions.md` § 5 must match `references/handoff.md` of `pm-orchestrate` (howls-pm).

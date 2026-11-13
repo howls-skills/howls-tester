@@ -3,6 +3,7 @@
 Chỉ đọc file .xlsx, không ghi. Cột A (Testcase_ID) và Q (Kết quả hiện tại) là công thức, file sinh
 bằng script không có giá trị cache → Testcase_ID tính lại bằng testcase_id.py (cùng thư mục), kết quả tính lại từ
 các cột "Lần 1/2/3" giống công thức cột Q: mỗi môi trường lấy lần test cuối, ưu tiên Fail > N/A > Untested > Pass.
+Giá trị ngoài Pass / Fail / Untested / N/A (VD "Failed", "Blocked") → coi là Untested và liệt kê ở dòng cảnh báo.
 
 Cách dùng:
     python build_report.py <checklist.xlsx> [--out report.md] [--screenshots <thư mục bằng chứng>] [--config .howls-tester.json]
@@ -25,6 +26,7 @@ from testcase_id import testcase_ids  # noqa: E402
 
 STATUSES = ["Pass", "Fail", "Untested", "N/A", "Chưa test"]
 PRIORITIES = ["High", "Medium", "Low"]
+KNOWN = {"pass", "fail", "untested", "n/a"}
 MEDIA = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".webm", ".txt", ".json"}  # ảnh / video (web), request + response (API)
 
 
@@ -41,10 +43,12 @@ def last_run(values):
 
 
 def combine(envs):
-    """Gộp kết quả các môi trường như công thức cột Q; '' = chưa test."""
-    for s in ("Fail", "N/A", "Untested"):
+    """Gộp kết quả các môi trường như công thức cột Q; '' = chưa test; giá trị lạ = Untested."""
+    for s in ("Fail", "N/A"):
         if any(e.lower() == s.lower() for e in envs):
             return s
+    if any(e and e.lower() != "pass" for e in envs):   # Untested hoặc giá trị lạ
+        return "Untested"
     return "Pass" if any(envs) else ""
 
 
@@ -94,6 +98,7 @@ def read_sheet(path, ws, name):
             date = date.strftime("%d/%m/%Y")
         cases.append(dict(
             id=tc_id, name=str(case_name or ""), result=combine(envs),
+            unknown=[e for e in envs if e and e.lower() not in KNOWN],
             priority=str(get(r, c_pri) or "").strip(), severity=str(get(r, c_sev) or "").strip(),
             note=str(get(r, c_note) or "").strip(), bug=str(get(r, c_bug) or "").strip(),
             desc=str(get(r, c_desc) or "").strip(), steps=str(get(r, c_steps) or "").strip(),
@@ -243,12 +248,15 @@ def build(path, out=None, screenshots=None, config=None):
         L += [f"| {cell(s['sheet'])} | {c['id']} | {cell(c['name'])} | {c['result'] or 'Chưa test'} |" for s, c in pending]
     else:
         L.append("Không có.")
+    odd = [f"{c['id']} ({', '.join(c['unknown'])})" for c in allc if c["unknown"]]
+    if odd:
+        L += ["", "**Cảnh báo:** giá trị kết quả không hợp lệ, đã tính là Untested: " + cell(", ".join(odd))]
     L += ["", "## 6. Câu hỏi phân tích tài liệu", "",
           f"Sheet Note có {qa} câu hỏi – trả lời đã ghi.", ""]
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(L), encoding="utf-8")
-    return out, dict(total=len(allc), bugs=len(bugs), confirm=len(confirm), pending=len(pending), qa=qa)
+    return out, dict(total=len(allc), bugs=len(bugs), confirm=len(confirm), pending=len(pending), qa=qa, odd=odd)
 
 
 def main():
@@ -261,6 +269,8 @@ def main():
     out, st = build(a.xlsx, a.out, a.screenshots, a.config)
     print(f"Đã tạo {out}: {st['total']} case, {st['bugs']} lỗi, {st['confirm']} cần xác nhận, "
           f"{st['pending']} chưa test, {st['qa']} câu hỏi – trả lời trong Note")
+    if st["odd"]:
+        print("Cảnh báo: giá trị kết quả không hợp lệ, đã tính là Untested: " + ", ".join(st["odd"]), file=sys.stderr)
 
 
 if __name__ == "__main__":

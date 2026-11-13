@@ -1,29 +1,32 @@
-# Quy ước dùng chung của howls-tester
+# howls-tester shared conventions
 
-Mọi skill trong plugin (`tester-testcase`, `tester-run`, `tester-evidence`, `tester-report`) dùng chung các quy ước dưới đây. Skill chỉ link tới đây, không chép lại.
+Every skill in the plugin (`tester-testcase`, `tester-run`, `tester-evidence`, `tester-report`) follows the conventions below. Skills link here; they do not copy them.
 
-Tester làm **blackbox**: nguồn là SRS, đặc tả API, design BA (tên bảng / cột) và ứng dụng đang chạy; không đọc, không sửa source code.
+The tester works **blackbox**: sources are the SRS, the API spec, the BA design (table / column names) and the running application; never read or edit source code.
 
-## 1. File cấu hình dự án `.howls-tester.json`
+Scripts are run with `python` (Python 3 with openpyxl, Pillow optional); when no `python` command exists use `python3`.
 
-Đặt ở **thư mục làm việc** của dự án (thư mục Claude Code đang mở). Mỗi dự án một file, nhờ vậy cùng một bộ skill dùng được cho nhiều dự án.
+## 1. Project config `.howls-tester.json`
 
-| Khoá | Bắt buộc | Ý nghĩa | Dùng ở |
+Placed in the project's **working directory** = the project root: the git top level (`git rev-parse --show-toplevel`) when the agent was started in a sub-folder such as `<root>/.howl` (a tester pane), otherwise the folder the agent has open. Every relative path below is relative to that root. One file per project, so the same skills serve many projects.
+
+| Key | Required | Meaning | Used by |
 |---|---|---|---|
-| `project` | có | Tên dự án, ghi vào sheet Tổng quan và đầu báo cáo | tester-testcase, tester-report |
-| `file_prefix` | có | Tiền tố tên file checklist / test case. File: `<file_prefix>Checklist_<TenChucNang>.xlsx` hoặc `<file_prefix>TestCase_<TenChucNang>.xlsx` | tester-testcase |
-| `testlog_dir` | không | Thư mục gốc chứa checklist, ảnh lỗi, báo cáo, dấu `/`. **Mặc định `.howl/tester`** (tương đối với thư mục làm việc, cạnh `.howl/pm`, `.howl/ba`, `.howl/dev` của howls-team); chỉ khai báo khi muốn để chỗ khác. Bên trong chia theo `<Nhóm nghiệp vụ>/` | mọi skill |
-| `tester` | có | Tên tester: Người tạo, Người kiểm tra, cột Người test | tester-testcase, tester-run, tester-report |
-| `app_types` | có | Loại ứng dụng cần test: `["web"]`, `["api"]` hoặc `["web", "api"]` | mọi skill |
-| `level` | không | Mức test mặc định khi viết test case: `happy` (chỉ luồng thành công), `normal` (bộ case chuẩn), `carefully` (thêm thư viện TEST_common + nhóm hay bị quên). Mặc định `normal`; định nghĩa ở `tester-testcase` mục 0b | tester-testcase, tester-run |
-| `db` | không | `{ "type": "...", "query_hint": "..." }`: loại DB và cách truy vấn để kiểm tra dữ liệu (VD lệnh client, tên kết nối đã cấu hình sẵn). **Không** ghi mật khẩu | tester-testcase, tester-run |
-| `api` | khi test API | `{ "base_url": "...", "auth": "...", "token_env": "...", "spec": "...", "tool": "..." }`: URL gốc; mô tả cách xác thực (VD `Bearer token`, `API key header X-Api-Key`); **tên biến môi trường** chứa token (không bao giờ ghi token); file đặc tả API (OpenAPI / Postman collection); công cụ gọi API dự án đang dùng (VD `newman`, `httpie`), bỏ trống thì dùng `curl` | tester-testcase, tester-run, tester-evidence |
-| `site_url` | khi test web | URL ứng dụng web cần test | tester-run, tester-evidence |
-| `auth_state` | không | Tuỳ chọn: file storage-state của Playwright để lưu thêm phiên đăng nhập web (profile bền của dự án đã giữ phiên) (VD `.auth/state.json`); thêm vào `.gitignore` | tester-run |
-| `tmp_dir` | không | Thư mục file tạm (script JS chạy bằng `browser_run_code_unsafe`…), mặc định `.playwright-mcp/tmp` | tester-run, tester-evidence |
-| `report_name` | không | Mẫu tên báo cáo, mặc định `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | tester-report |
+| `project` | yes | Project name, written to the overview sheet and the report header | tester-testcase, tester-report |
+| `file_prefix` | yes | Prefix of checklist / test case file names. File: `<file_prefix>Checklist_<TenChucNang>.xlsx` or `<file_prefix>TestCase_<TenChucNang>.xlsx` | tester-testcase |
+| `testlog_dir` | no | Root folder for checklists, bug evidence, reports, `/` separators. **Default `.howl/tester`** (relative to the working directory, next to howls-team's `.howl/pm`, `.howl/ba`, `.howl/dev`); set it only to put things elsewhere. Split inside by `<business-group>/` | all skills |
+| `tester` | yes | Tester name: creator, reviewer, tester column | tester-testcase, tester-run, tester-report |
+| `app_types` | yes | Application types to test: `["web"]`, `["api"]` or `["web", "api"]` | all skills |
+| `level` | no | Default test level when writing test cases: `happy` (success paths only), `normal` (standard case set), `carefully` (adds the TEST_common library + often-forgotten groups). Default `normal`; defined in `tester-testcase` | tester-testcase, tester-run |
+| `db` | no | `{ "type": "...", "query_hint": "..." }`: DB type and how to query it to check data (e.g. a client command, a preconfigured connection name). **Never** a password | tester-testcase, tester-run |
+| `api` | for API tests | `{ "base_url": "...", "auth": "...", "token_env": "...", "spec": "...", "tool": "..." }`: base URL; how authentication works (e.g. `Bearer token`, `API key header X-Api-Key`); **name of the environment variable** holding the token (never the token); API spec file (OpenAPI / Postman collection); the project's API tool (e.g. `newman`, `httpie`), empty → `curl` | tester-testcase, tester-run, tester-evidence |
+| `site_url` | for web tests | URL of the web application under test. Absent → `envs.test.url` from `.howl/config.yaml` when present | tester-run, tester-evidence |
+| `browser` | no | Browser driver for web tests: `orca` or `playwright`. Absent → `orca` when `orca status --json` reports `.result.runtime.reachable == true` (CLI: `orca` on PATH, else `/Applications/Orca.app/Contents/Resources/bin/orca`), otherwise `playwright`. A PM brief line `Browser:` wins over both | tester-run, tester-evidence |
+| `auth_state` | no | Playwright only, optional: storage-state file to save the web login as well (the persistent project profile already keeps it) (e.g. `.auth/state.json`); add it to `.gitignore` | tester-run |
+| `tmp_dir` | no | Temp-file folder (JS scripts run through `browser_run_code_unsafe`…), default `.playwright-mcp/tmp` | tester-run, tester-evidence |
+| `report_name` | no | Report name pattern, default `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | tester-report |
 
-Ví dụ (giá trị minh hoạ, thay bằng của dự án):
+Example (illustrative values, replace with the project's):
 
 ```json
 {
@@ -41,39 +44,68 @@ Ví dụ (giá trị minh hoạ, thay bằng của dự án):
     "tool": ""
   },
   "site_url": "https://demo.example.com",
+  "browser": "orca",
   "auth_state": ".auth/state.json",
   "tmp_dir": ".playwright-mcp/tmp",
   "report_name": "Report_{feature}_{date}.md"
 }
 ```
 
-**Cách skill dùng file này:**
-1. Đầu việc, đọc `.howls-tester.json` ở thư mục làm việc.
-2. Thiếu file, hoặc thiếu khoá cần cho bước đang làm → hỏi người dùng **một lần**, gom mọi khoá còn thiếu, rồi ghi (hoặc bổ sung) file. Không hỏi lại ở lần sau.
-3. Không ghi mật khẩu, token vào file này. Token API đọc từ biến môi trường có tên ở `api.token_env`; không in token ra màn hình, không ghi vào file bằng chứng hay báo cáo.
-4. Chỉ hỏi khoá liên quan tới `app_types` của dự án (dự án chỉ có API thì không hỏi `site_url`, `auth_state`).
+**How skills use this file:**
+1. At the start, read `.howls-tester.json` in the working directory.
+2. File missing, or a key needed for the current step missing → ask the user **once**, gathering every missing key, then write (or extend) the file. Do not ask again later.
+3. Never write passwords or tokens into this file. The API token is read from the environment variable named in `api.token_env`; never print it, never write it into evidence or reports.
+4. Ask only for keys relevant to the project's `app_types` (an API-only project is not asked for `site_url`, `browser`, `auth_state`).
 
-## 2. Sửa file .xlsx: không làm mất ảnh
+## 2. Editing .xlsx files without losing images
 
-File checklist / test case thường có ảnh (sheet "Giao diện", ảnh trong sheet Note). openpyxl **làm mất ảnh** khi lưu lại.
+Checklist / test case files often contain images (the "Giao diện" sheet, images in the Note sheet). openpyxl **drops images** when it saves.
 
-- File có ảnh (hoặc không chắc) → **không lưu lại bằng openpyxl**. Sửa trực tiếp XML của sheet trong gói .xlsx (như `ghi_note.py`), hoặc chỉ đọc.
-- Sao lưu `<file>.bak` trước khi sửa.
-- Nhắc người dùng **đóng file trong Excel** trước khi ghi; file đang mở thì dừng, báo người dùng.
-- File vừa sinh bằng `build_checklist.py` (chưa có ảnh) thì ghi bằng openpyxl được.
-- Cột A (Testcase_ID) và Q (Kết quả hiện tại) là công thức, file sinh bằng script không có giá trị cache → tra Testcase_ID bằng `scripts/testcase_id.py` của skill đang dùng, không đọc thẳng ô.
-- Tìm cột theo **tiêu đề** ở dòng header, không giả định vị trí cột.
+- File with images (or unsure) → **do not save it with openpyxl**. Edit the sheet XML inside the .xlsx package directly (as `ghi_note.py` does), or only read.
+- Back up `<file>.bak` before editing.
+- Remind the user to **close the file in Excel** before writing; if it is open, stop and tell the user.
+- A file just generated by `build_checklist.py` (no images yet) may be written with openpyxl.
+- Column A (Testcase_ID) and Q (current result) are formulas and script-generated files have no cached values → look up the Testcase_ID with the current skill's `scripts/testcase_id.py`, never read the cell directly.
+- Find columns by **header text** in the header row; never assume column positions.
 
-## 3. Mở trình duyệt (Playwright MCP, chỉ khi test web)
+## 3. Browser (web tests only)
 
-Test web chạy trên **profile Chrome bền theo dự án** (không phải profile thật của máy): wrapper của dự án cấp profile `~/.howl/playwright-profiles/<project>`; profile đang bị phiên khác giữ → dùng `<project>-2`, `-3`…; profile không bao giờ bị xoá nên phiên đăng nhập còn giữ giữa các lần chạy. Không đụng trình duyệt / phiên đang mở hay tester khác.
+Pick the driver per § 1 `browser`. Every driver: one tab / browser per tester, never touch other tabs, the user's own browser session or another tester's.
 
-0. Playwright MCP phải chạy qua wrapper `.howl/bin/playwright-mcp.sh` (do `pm-init` của howls-pm cài), VD `.mcp.json` của dự án:
+**Login (both drivers).** Open `site_url`. Already logged in by the profile (not redirected to a login page) → skip login. Redirected to a login page → **log in automatically** with the test account in `.howl/tester/.env`:
+
+```dotenv
+HOWL_LOGIN_USER=<tài khoản test>
+HOWL_LOGIN_PASSWORD=<mật khẩu>
+```
+
+- File or key missing → ask the user **once** (remind them: a test account, never a real one), write `.howl/tester/.env` with mode `0600` (`chmod 600`), add the line `.howl/tester/.env` to the project's `.gitignore` if absent. Later runs read the file and never ask again.
+- Present → find the user / password fields and the login button from a snapshot, fill, submit, then check the page left the login screen.
+- **Stop, do not retry** when: still on the login page, wrong user / password, account locked, or OTP / 2FA / captcha / SSO / passkey needs an outside action. Ask the user to **log in by hand** in the open browser window (Orca: that visible tab; the login then persists in the profile) and continue only after they confirm. Wrong password → ask whether to update `.env`.
+- Never print the password to the screen, checklist, report, bug batch or evidence; never take a screenshot while a form holds the password.
+
+### 3a. Orca (preferred; works from any agent CLI through the shell)
+
+CLI: `orca` on PATH, else `/Applications/Orca.app/Contents/Resources/bin/orca`. Add `--json` to read results.
+
+1. **Profile.** `orca tab profile list --json` → `.result.profiles[]` (`id`, `label`, `scope`). The `default` profile is imported from the machine's real Chrome → **never test in it**. Use the project profile `howl-<project>`; absent → create it once: `orca tab profile create --label howl-<project> --scope isolated --json`.
+2. **Open.** `orca tab create --url <site_url> --profile <id> --json` → keep `result.browserPageId`; pass `--page <browserPageId>` on every later command. One tab per tester.
+3. **Viewport** (instead of maximizing the window): `orca viewport --page <id> --width 1440 --height 900 --json`. Responsive / device cases: `orca viewport … --mobile` or `orca set device --page <id> --name "<device>"`. Every page load resets it → set it again after `goto`.
+4. **Act.** `orca snapshot --page <id> --interactive` gives element refs `@eN`; then `orca click|fill|select|check|hover|upload --page <id> --element @eN [--value …|--files …]`, `orca type --input …`, `orca keypress --key …`. Refs die on navigation (error `browser_stale_ref`) → snapshot again. Wait with `orca wait --page <id> --text|--selector|--url|--load`. Page text: plain `orca snapshot --page <id>` or `orca exec --page <id> --command "read"`. JS dialogs: `orca dialog accept|dismiss`.
+5. **Screenshot.** `orca screenshot --page <id>` (viewport) and `orca full-screenshot --page <id>` save a PNG and print its path; in Orca's desktop browser the image is in CSS pixels.
+
+### 3b. Playwright MCP (fallback)
+
+Tests run on a **persistent per-project Chrome profile** (never the machine's real profile): the wrapper gives profile `~/.howl/playwright-profiles/<project>`; profile held by another session → `<project>-2`, `-3`…; profiles are never deleted, so the login survives between runs.
+
+Where the server comes from: Claude — the project `.mcp.json` written by `pm-init` (howls-pm); codex and agy — user scope, registered by `install.sh --playwright` of the marketplace repo with the wrapper `~/.howl/bin/playwright-mcp.sh`. Parallel testers pin a profile with the environment variable `HOWL_PW_PROFILE`. No Playwright server in the session → tell the user which of those to run; do not test.
+
+0. Playwright MCP must run through the wrapper (`.howl/bin/playwright-mcp.sh` of the project, or `~/.howl/bin/playwright-mcp.sh`), e.g. the project `.mcp.json`:
    ```json
    {"mcpServers":{"playwright":{"command":"bash","args":[".howl/bin/playwright-mcp.sh"]}}}
    ```
-   Chưa có wrapper, MCP trỏ `--user-data-dir` vào profile thật của máy, hoặc không rõ → báo người dùng chạy `pm-init`, không chạy test.
-1. Mở trình duyệt rồi **maximize cửa sổ** qua CDP bằng `browser_run_code_unsafe`:
+   No wrapper, the MCP points `--user-data-dir` at the machine's real profile, or unclear → tell the user to run `pm-init` (or `install.sh --playwright`); do not test.
+1. Open the browser, then **maximize the window** through CDP with `browser_run_code_unsafe`:
    ```js
    async (page) => {
      const s = await page.context().newCDPSession(page);
@@ -81,29 +113,21 @@ Test web chạy trên **profile Chrome bền theo dự án** (không phải prof
      await s.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
    }
    ```
-2. Vào `site_url`. Đã đăng nhập sẵn trong profile (không bị chuyển sang trang đăng nhập) → bỏ qua bước đăng nhập. Bị chuyển sang trang đăng nhập → **tự đăng nhập** bằng tài khoản test trong `.howl/tester/.env`:
-   ```dotenv
-   HOWL_LOGIN_USER=<tài khoản test>
-   HOWL_LOGIN_PASSWORD=<mật khẩu>
-   ```
-   - Chưa có file hoặc thiếu khoá → hỏi người dùng **một lần** (nhắc: dùng tài khoản test, không dùng tài khoản thật), ghi `.howl/tester/.env` với quyền `0600` (`chmod 600`), thêm dòng `.howl/tester/.env` vào `.gitignore` của dự án nếu chưa có. Những lần sau đọc file, không hỏi lại.
-   - Có → xác định ô tài khoản / mật khẩu / nút đăng nhập bằng `browser_snapshot`, điền, submit, rồi kiểm tra đã rời trang đăng nhập.
-   - **Dừng, không thử lại** khi: vẫn ở trang đăng nhập, báo sai tài khoản / mật khẩu, tài khoản bị khoá, hoặc gặp OTP / xác thực 2 bước / captcha / SSO cần thao tác ngoài. Báo người dùng **tự đăng nhập tay** trên cửa sổ trình duyệt đang mở, người dùng báo xong mới chạy tiếp. Sai mật khẩu → hỏi người dùng có muốn cập nhật `.env` không.
-   - Không in mật khẩu ra màn hình, checklist, báo cáo, batch bug hay bằng chứng; không chụp ảnh khi form đang chứa mật khẩu.
-3. Có `auth_state` (tuỳ chọn, profile bền đã giữ phiên): đăng nhập xong lưu phiên bằng `page.context().storageState({ path: '<auth_state>' })` để dùng lại trong run.
-4. `browser_file_upload` chỉ nhận file nằm trong thư mục làm việc; file ngoài thư mục đó thì dùng `setInputFiles` trong `browser_run_code_unsafe`.
-5. File tạm có thông tin nhạy cảm (mật khẩu tài khoản test) đặt trong `tmp_dir`, **xoá ngay sau khi chạy xong**; không đặt thư mục làm việc (cwd) bên trong thư mục tạm, nếu không lệnh xoá sẽ bị chặn.
+2. Go to `site_url` and log in per **Login** above (fields found with `browser_snapshot`).
+3. `auth_state` set (optional; the persistent profile already keeps the login): after logging in, save it with `page.context().storageState({ path: '<auth_state>' })` for reuse in the run.
+4. `browser_file_upload` only accepts files inside the working directory; for files outside it use `setInputFiles` in `browser_run_code_unsafe`.
+5. Temp files with sensitive data (the test account password) go in `tmp_dir` and are **deleted right after the run**; never put the working directory (cwd) inside the temp folder, or the delete is blocked.
 
-## 4. Gọi API (khi test API)
+## 4. Calling APIs (API tests)
 
-1. URL = `api.base_url` + path của endpoint. Header xác thực dựng theo `api.auth`, giá trị lấy từ biến môi trường `api.token_env` (VD `-H "Authorization: Bearer $ABC_API_TOKEN"`); biến chưa có → nhờ người dùng `export`, không hỏi giá trị token.
-2. Công cụ: `api.tool` nếu dự án đã chọn; không có thì `curl` (`curl -sS -i -X <METHOD> <URL> -H ... --data-binary @body.json`) hoặc `python` `urllib.request`.
-3. Không in lệnh đã thay giá trị token ra màn hình; khi lưu request làm bằng chứng, thay header xác thực / cookie / API key bằng `***`.
-4. Endpoint làm thay đổi dữ liệu (POST/PUT/PATCH/DELETE) trên môi trường dùng chung: chỉ chạy khi người dùng cho phép, dữ liệu test dùng tiền tố `TESTCLAUDE` và dọn sau khi xong.
+1. URL = `api.base_url` + endpoint path. Build the auth header per `api.auth`, value from the environment variable `api.token_env` (e.g. `-H "Authorization: Bearer $ABC_API_TOKEN"`); variable missing → ask the user to `export` it, never ask for the token value.
+2. Tool: `api.tool` when the project chose one; otherwise `curl` (`curl -sS -i -X <METHOD> <URL> -H ... --data-binary @body.json`) or `python` `urllib.request`.
+3. Never print a command with the token substituted; when saving a request as evidence, replace the auth header / cookie / API key with `***`.
+4. Endpoints that change data (POST/PUT/PATCH/DELETE) on a shared environment: run only with the user's permission; test data uses the prefix `TESTCLAUDE` and is cleaned up afterwards.
 
-## 5. Batch bug (`.howl/tester/batches/bug-NN.md`)
+## 5. Bug batch (`.howl/tester/batches/bug-NN.md`)
 
-Kênh bàn giao bug tester → PM → dev. Định dạng gốc ở pm-orchestrate (howls-pm) `references/handoff.md`; bảng dưới phải khớp đúng tên cột ở đó. Luôn ghi ở `.howl/tester/batches/` (không theo `testlog_dir`) để PM và dev tìm thấy. `tester-run` tạo và cập nhật; `tester-report` đọc.
+Handover channel tester → PM → dev. The source format is pm-orchestrate (howls-pm) `references/handoff.md`; the table below must match its column names exactly. Always written to `.howl/tester/batches/` (not under `testlog_dir`) so PM and dev find it. `tester-run` creates and updates it; `tester-report` reads it.
 
 ```markdown
 ---
@@ -112,14 +136,14 @@ created: yyyy-mm-dd
 checklist: <đường dẫn file .xlsx>
 ---
 
-# Bug batch bug-NN
+# Bug batch bug-NN — <feature slug>
 
 | Testcase_ID | Severity | Title | Steps | Expected | Actual | Evidence path | Status | Source |
 |---|---|---|---|---|---|---|---|---|
 | XDS-12 | major | <tên lỗi> | 1. …<br>2. … | <theo SRS §…> | <thực tế> | <đường dẫn ảnh / .txt> | open | - |
 ```
 
-- Severity: `block` / `major` / `minor` (`tester-run` mục 5). Status: `open` → `fixed` (theo batch fix của dev) → `verified` / `reopened` (do tester ghi khi `retest`); hoặc `open` → `wontdo` (dev đánh không phải bug / không sửa, tester không retest).
-- Batch fix trả lời nằm ở `.howl/dev/fixes/fix-NN.md` (dev ghi, tester chỉ đọc): `Testcase_ID | Root cause | Fix (files) | Regression unit test | Status`, Status ∈ `fixed` | `wontdo` (`wontdo`: cột Root cause ghi lý do). `retest` bỏ qua dòng `wontdo`.
-- Source: `jira:<KEY>` khi case / bug đến từ ticket Jira mà user hoặc brief đưa, còn lại `-`. Batch cũ thiếu cột này coi như `-`.
-- Ô nhiều dòng dùng `<br>`; không ghi token, mật khẩu.
+- Severity: `block` / `major` / `minor` (`tester-run` § 5). Status: `open` → `fixed` (per the dev's fix batch) → `verified` / `reopened` (written by the tester on `retest`); or `open` → `wontdo` (dev marks not a bug / will not fix, the tester does not retest).
+- The answering fix batch lives at `.howl/dev/fixes/fix-NN.md` (dev writes, tester only reads): `Testcase_ID | Root cause | Fix (files) | Regression unit test | Status`, Status ∈ `fixed` | `wontdo` (`wontdo`: the Root cause column gives the reason). `retest` skips `wontdo` rows.
+- Source: `jira:<KEY>` when the case / bug comes from a Jira ticket given by the user or the brief, otherwise `-`. Old batches without this column count as `-`.
+- Multi-line cells use `<br>`; never write tokens or passwords.

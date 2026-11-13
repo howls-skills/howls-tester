@@ -1,57 +1,57 @@
 ---
 name: tester-report
-description: Vai Tester — sinh báo cáo kết quả kiểm thử (file Markdown) từ file checklist/test case .xlsx đã chạy và các batch bug, kèm kết luận nghiệm thu — tổng hợp Pass/Fail/Untested/N/A theo sheet và theo độ ưu tiên, % đã test, % pass, bảng lỗi kèm link bằng chứng theo Testcase_ID (ảnh lỗi web, request + response API), case cần xác nhận, case chưa test, số câu hỏi – trả lời trong sheet Note, trạng thái bug theo batch (open / verified / reopened) và kết luận Đạt / Không đạt cho Gate 2. Dùng khi người dùng hoặc PM nói "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "tổng hợp kết quả test", "nghiệm thu", hoặc vừa chạy xong checklist (tester-run). Không dùng cho review code hay lint/test unit (dev-review), báo cáo tiến độ run (pm-orchestrate), release notes (devops-release).
+description: Tester role — builds the test result report (Markdown file) from a run checklist/test case .xlsx and the bug batches, with the acceptance verdict — Pass/Fail/Untested/N/A per sheet and per priority, % tested, % pass, bug table with evidence links by Testcase_ID (web screenshots, API request + response), cases needing confirmation, untested cases, number of questions – answers in the Note sheet, bug status per batch (open / verified / reopened) and the verdict Đạt / Không đạt for Gate 2. Use when the user or PM says "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "tổng hợp kết quả test", "nghiệm thu", or a checklist run (tester-run) just finished. Not for: code review or lint/unit tests (dev-review), run progress reports (pm-orchestrate), release notes (devops-release).
 ---
 
-# Báo cáo kết quả kiểm thử
+# Test result report
 
-`<SKILL_DIR>` = thư mục chứa SKILL.md này; `references/`, `scripts/`, `assets/` tính từ đó. Skill tự đủ, không cần thư mục plugin.
+`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/`, `assets/` are relative to it. The skill is self-contained and needs no plugin folder.
 
-Override dự án: có `.claude/skills/tester-report-x-*/SKILL.md` thì đọc trước, luật trong đó thắng file này (quy tắc đặt tên: xem pm-evolve (howls-pm) references/constitution.md).
+Project override: if `.claude/skills/tester-report-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-Đầu vào: file checklist / test case `.xlsx` đã được điền kết quả (skill `tester-run`) và thư mục bằng chứng lỗi (skill `tester-evidence`: ảnh cho web, `.txt`/`.json` request + response cho API). Dùng cho cả checklist web lẫn API. Đầu ra: một file `.md`. Script **chỉ đọc** file xlsx, không sửa.
+Input: a checklist / test case `.xlsx` with results filled in (skill `tester-run`) and the bug evidence folder (skill `tester-evidence`: images for web, `.txt`/`.json` request + response for API). Works for web and API checklists alike. Output: one `.md` file. The script **only reads** the xlsx, never edits it.
 
-Cấu hình dự án (`project`, `testlog_dir`, `tester`, `report_name`) đọc từ `.howls-tester.json` ở thư mục làm việc. Schema: `references/conventions.md` mục 1.
+Project config (`project`, `testlog_dir`, `tester`, `report_name`) comes from `.howls-tester.json` in the working directory. Schema: `references/conventions.md` § 1.
 
-## 1. Chuẩn bị
+## 1. Prepare
 
-1. Xác định file checklist / test case cần báo cáo (thường `<testlog_dir>/<Nhóm nghiệp vụ>/<file_prefix>Checklist_<TenChucNang>.xlsx`). Không rõ thì hỏi người dùng.
-2. Thư mục bằng chứng: mặc định tìm đệ quy trong `<thư mục chứa checklist>/Screenshots/` (đúng cấu trúc `Screenshots/<Tên menu>/` của `tester-evidence`). Để chỗ khác thì truyền `--screenshots`.
-3. File đang mở trong Excel vẫn đọc được, nhưng kết quả chưa lưu sẽ không có trong báo cáo → nhắc người dùng lưu file trước.
+1. Identify the checklist / test case file to report on (usually `<testlog_dir>/<business-group>/<file_prefix>Checklist_<TenChucNang>.xlsx`). Unclear → ask the user.
+2. Evidence folder: by default searched recursively in `<checklist folder>/Screenshots/` (the `Screenshots/<Tên menu>/` layout of `tester-evidence`). Elsewhere → pass `--screenshots`.
+3. A file open in Excel is still readable, but unsaved results will not be in the report → remind the user to save first.
 
-## 2. Chạy
+## 2. Run
 
 ```
 python "<SKILL_DIR>/scripts/build_report.py" <checklist.xlsx> [--screenshots <thư mục bằng chứng>] [--out <report.md>] [--config .howls-tester.json]
 ```
 
-- Tên mặc định: `report_name` của config (mặc định `Report_{feature}_{date}.md`, `{feature}` = TenChucNang lấy từ tên file sau `Checklist_` / `TestCase_`, `{date}` = yyyymmdd), đặt cạnh file checklist. **Không ghi đè**: đã có file thì thêm `_v2`, `_v3`…
-- Script tìm cột theo **tiêu đề** (Testcase_ID, Tên Test case, Độ ưu tiên, Mức độ nghiêm trọng lỗi, các cột "Lần 1/2/3", Ghi chú, Tên lỗi, Mô tả lỗi, Các bước thực hiện, Người test, Ngày test), không theo vị trí.
-- Testcase_ID tính lại theo công thức cột A (`scripts/testcase_id.py`); kết quả tính lại từ các cột "Lần 1/2/3" như công thức cột Q: mỗi môi trường lấy lần test cuối, ưu tiên Fail > N/A > Untested > Pass; không có lần nào → "Chưa test".
+- Default name: the config's `report_name` (default `Report_{feature}_{date}.md`, `{feature}` = TenChucNang taken from the file name after `Checklist_` / `TestCase_`, `{date}` = yyyymmdd), placed next to the checklist. **Never overwrites**: an existing file gets `_v2`, `_v3`…
+- The script finds columns by **header text** (Testcase_ID, Tên Test case, Độ ưu tiên, Mức độ nghiêm trọng lỗi, the "Lần 1/2/3" columns, Ghi chú, Tên lỗi, Mô tả lỗi, Các bước thực hiện, Người test, Ngày test), not by position.
+- Testcase_ID is recomputed from the column A formula (`scripts/testcase_id.py`); the result is recomputed from the "Lần 1/2/3" columns like the column Q formula: per environment take the last run, priority Fail > N/A > Untested > Pass; no run at all → "Chưa test".
 
-## 3. Nội dung báo cáo
+## 3. Report content
 
-1. Thông tin chung: dự án, chức năng (tên các sheet), file, tester, ngày test, ngày lập báo cáo.
-2. Bảng theo sheet: Pass / Fail / Untested / N/A / Chưa test / Tổng, % đã test = (Pass + Fail + N/A) / Tổng, % pass = Pass / (Pass + Fail + N/A); dòng Tổng.
-3. Bảng theo độ ưu tiên High / Medium / Low.
-4. Danh sách lỗi (case Fail): **STT | Testcase_ID | Tên lỗi | Mô tả lỗi | Các bước thực hiện | Mức độ | Bằng chứng**. Tên lỗi trống → lấy tên case; Mô tả trống → lấy Ghi chú. Bằng chứng = mọi file tên `<ID>` hoặc `<ID>a/b/c…` (png, jpg, mp4, txt, json…), link tương đối từ file báo cáo; không có file nào → **THIẾU BẰNG CHỨNG**.
-5. Cần xác nhận: case Fail có Ghi chú bắt đầu bằng `Cần xác nhận`, tách khỏi danh sách lỗi.
-6. Case chưa test (trống hoặc Untested).
-7. Số câu hỏi – trả lời phân tích tài liệu trong sheet Note.
+1. General info: project, function (sheet names), file, tester, test date, report date.
+2. Per-sheet table: Pass / Fail / Untested / N/A / Chưa test / Tổng, % tested = (Pass + Fail + N/A) / Tổng, % pass = Pass / (Pass + Fail + N/A); a Tổng row.
+3. Per-priority table High / Medium / Low.
+4. Bug list (Fail cases): **STT | Testcase_ID | Tên lỗi | Mô tả lỗi | Các bước thực hiện | Mức độ | Bằng chứng**. Empty Tên lỗi → the case name; empty Mô tả → the Ghi chú. Bằng chứng = every file named `<ID>` or `<ID>a/b/c…` (png, jpg, mp4, txt, json…), linked relative to the report; no file → **THIẾU BẰNG CHỨNG**.
+5. Cần xác nhận: Fail cases whose Ghi chú starts with `Cần xác nhận`, separate from the bug list.
+6. Untested cases (empty or Untested).
+7. Number of document-analysis questions – answers in the Note sheet.
 
-## 3b. Trạng thái bug và kết luận nghiệm thu (thêm tay sau khi script chạy)
+## 3b. Bug status and acceptance verdict (added by hand after the script)
 
-Script không đọc batch bug; sau khi sinh báo cáo, đọc mọi `.howl/tester/batches/bug-*.md` của các file checklist trong báo cáo (`checklist:` ở frontmatter) và thêm cuối báo cáo:
+The script does not read bug batches; after building the report, read every `.howl/tester/batches/bug-*.md` of the checklists in the report (`checklist:` in the frontmatter) and append:
 
-1. Bảng **Batch | block | major | minor | open | fixed | verified | reopened | wontdo**, một dòng mỗi batch + dòng Tổng.
-2. Bug chưa `verified` và không `wontdo` (Testcase_ID, severity, status, Evidence path, Source). Đọc cột theo tên; batch cũ thiếu cột Source thì coi `-`. Bug `wontdo` liệt kê riêng kèm lý do (cột Root cause của batch fix), không tính vào kết luận.
-3. **Kết luận nghiệm thu** (bằng chứng cho Gate 2 của `pm-orchestrate`; user quyết định cuối cùng):
-   - `Đạt`: không còn bug `block` chưa `verified`, không còn case High chưa test;
-   - `Đạt có điều kiện`: như trên nhưng còn bug `major` / `minor` chưa `verified` — liệt kê để user chấp nhận hay cho sửa tiếp;
-   - `Không đạt`: còn bug `block` chưa `verified`, hoặc còn case High chưa test.
+1. Table **Batch | block | major | minor | open | fixed | verified | reopened | wontdo**, one row per batch + a Tổng row.
+2. Bugs not `verified` and not `wontdo` (Testcase_ID, severity, status, Evidence path, Source). Read columns by name; old batches without the Source column count as `-`. `wontdo` bugs are listed separately with the reason (the Root cause column of the fix batch) and do not count toward the verdict.
+3. **Kết luận nghiệm thu** (evidence for Gate 2 of `pm-orchestrate`; the user decides):
+   - `Đạt`: no `block` bug left un-`verified`, no High case left untested;
+   - `Đạt có điều kiện`: as above but `major` / `minor` bugs remain un-`verified` — list them for the user to accept or send back for fixing;
+   - `Không đạt`: a `block` bug remains un-`verified`, or a High case remains untested.
 
-## 4. Sau khi chạy
+## 4. After running
 
-- `Read` lại file báo cáo, kiểm tra số liệu khớp với những gì vừa test.
-- Báo người dùng (hoặc PM): đường dẫn file, tổng số case, số lỗi, số lỗi **thiếu bằng chứng** (gợi ý bổ sung bằng `tester-evidence`), số case chưa test, kết luận nghiệm thu.
-- Cột **Mã bug** trong checklist không được skill nào điền: người dùng tự điền tay sau khi log bug ở hệ thống quản lý lỗi của dự án.
+- `Read` the report back and check the numbers match what was just tested.
+- Tell the user (or PM): file path, total cases, bug count, bugs **missing evidence** (suggest adding them with `tester-evidence`), untested cases, acceptance verdict.
+- The **Mã bug** column in the checklist is filled by no skill: the user fills it by hand after logging the bug in the project's bug tracker.

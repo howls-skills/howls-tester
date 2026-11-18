@@ -5,7 +5,7 @@ TEST_common is only a **sample case file**: use it to see how to test, then rewr
 
 ## How to use
 
-1. Write control by control per the SRS. For each control, take the **standard set** (`bo-case-chuan.md`) first, then check the matching section here to **add the missing cases**.
+1. Order: control by control per `bo-case-chuan.md` "How to use"; after a control's standard set, check the matching section here to **add the missing cases**.
 2. **Only when the screen has that control / function**, and only cases that fit the control's SRS constraints. E.g. a combobox with a fixed list does not take the "dữ liệu lấy từ danh mục" case; a screen without a select-all checkbox drops that case.
 3. **Do not copy** TEST_common's test-case wording verbatim. Rewrite in checklist style:
    - B: short case name;
@@ -209,11 +209,11 @@ Only when the SRS describes permissions for the screen, or the user asks for sec
 
 ## 12. Login / account / password screens, sheets `MATKHAU`, `BAOMAT_QD854`
 **Only for login, account creation, change or forgotten password screens.** Then open the source sheet and take every group:
-- Tên đăng nhập: chỉ chữ, số, gạch dưới; có dấu cách, unicode, ký tự đặc biệt, hoặc đã tồn tại thì báo lỗi.
-- Mật khẩu:
-  - Hiển thị dạng `*`, icon con mắt, không cho copy ra ngoài.
-  - Độ dài tối thiểu và tối đa theo SRS.
-  - Phải có chữ hoa, chữ thường, số và ký tự đặc biệt; không chứa chuỗi liền kề trong từ điển.
-  - Có khoảng trắng hoặc unicode thì báo lỗi; mật khẩu và xác nhận mật khẩu phải khớp nhau.
-- Mật khẩu mới không trùng mật khẩu cũ. Link quên mật khẩu chỉ dùng 1 lần, hết hạn sau 24h, và chỉ link mới nhất còn hiệu lực.
-- Đăng nhập sai không tiết lộ là sai tên hay sai mật khẩu. Sai quá 5 lần thì bật Captcha. Mỗi lần đăng nhập tạo session mới.
+- Tên đăng nhập: letters, digits, underscore only; a space, unicode, special character or an existing name → error.
+- Mật khẩu: shown as `*` with an eye icon, cannot be copied out; min / max length per the SRS; needs upper case,
+  lower case, digit and special character, no dictionary run; a space or unicode → error; password and
+  confirmation must match.
+- The new password differs from the old one. A forgotten-password link works once, expires after 24 h, and only the
+  newest link is valid.
+- A failed login does not reveal whether the name or the password was wrong; Captcha after 5 failures; every login
+  creates a new session.

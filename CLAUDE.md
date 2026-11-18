@@ -24,3 +24,14 @@ Standalone Claude Code plugin (4 Tester-role skills in `skills/`, shared sources
 - Skills are self-contained: SKILL.md calls `<SKILL_DIR>/scripts/...` and reads `references/conventions.md`. Shared sources in `shared/` (and `ghi_note.py` of tester-testcase) are copied into each skill: edit the source, then `python tests/smoke_test.py --sync`.
 - Skill name `tester-<function>` = folder name; each skill has one line loading the project override `.claude/skills/<skill>-x-*` (naming rules: `pm-evolve` of howls-pm, `references/constitution.md`). Renaming a skill folder ⇒ update `tests/smoke_test.py`.
 - The tester works blackbox: never reads / edits source code, writes no unit tests, never edits the SRS. The bug batch format in `shared/conventions.md` § 5 must match `references/handoff.md` of `pm-orchestrate` (howls-pm).
+
+## Where to change what
+
+| To add / change | File |
+|---|---|
+| Process, SRS analysis, test level, sheet split, layout, self-check, report | `skills/tester-testcase/SKILL.md`, matching section |
+| Writing rules, building the xlsx, audit, standard case sets, question table | `skills/tester-testcase/references/` `writing-rules.md`, `build-xlsx.md`, `audit.md`, `bo-case-chuan.md`, `note-qa.md` |
+| Shared sample cases (new `TEST_common.xlsx`) | overwrite `skills/tester-testcase/assets/TEST_common.xlsx`, update `references/test-common.md` |
+| Excel template (columns, formulas, formatting) | `scripts/build_checklist.py` (`TEMPLATE_B64`, formulas) + `references/template.md`, kept in step |
+| Note sheet Q&A table | `references/note-qa.md` + `scripts/ghi_note.py` (`COLS`, `TITLE`), kept in step; then `--sync` |
+| Project config, xlsx rules, test data, bug batch block, browser | `shared/conventions.md`, then `python tests/smoke_test.py --sync`; never edit a `references/conventions.md` copy |

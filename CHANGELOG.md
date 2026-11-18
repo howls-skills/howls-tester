@@ -2,6 +2,24 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [4.2.0] - 2026-11-18
+
+Cô đọng: mỗi luật một chủ. Không đổi script, tên cột, tên sheet hay lời case.
+
+### Changed
+
+- `conventions.md` là chủ của: không điền cột Mã Bug, lệnh tra `Testcase_ID`, không lưu ảnh bằng openpyxl, tiền tố dữ liệu test `TESTCLAUDE`. Định nghĩa mức độ lỗi chép nguyên văn từ `pm-orchestrate` `handoff.md`, kèm một dòng ánh xạ riêng của tester.
+- `tester-testcase`: `SKILL.md` 199 → 147 dòng; bảng hỏi đáp 5 cột chuyển về `note-qa.md`; phần "sửa ở đâu" chuyển sang `CLAUDE.md` của repo.
+- `bo-case-chuan.md`, `test-common.md`: câu chỉ dẫn chuyển sang tiếng Anh, lời case tiếng Việt giữ nguyên từng byte.
+- Audit độ phủ chỉ còn hai mức `block | nit`; dòng SRS thiếu case là `block`.
+- Mô tả của 4 skill rút từ ~790–940 xuống ≤ 450 ký tự.
+
+### Fixed
+
+- `writing-rules.md` hết mâu thuẫn về "Hiển thị đúng dữ liệu": cụm này chỉ dùng ở các dòng hiển thị dữ liệu mà bộ case chuẩn §12 / §17 định nghĩa; các case khác nêu dữ liệu cụ thể trên màn hình, không nêu bảng / cột (trừ case kiểm CSDL).
+- `tester-run retest`: dòng bug mà fix batch không liệt kê thì giữ `open` (trước đây nhắc tới mục "Not fixed" không có trong định dạng batch); `tester-report` ghi rõ `fixed` là chưa retest xong.
+- `tester-testcase`: nêu đủ cả hai tên file `Checklist_` và `TestCase_`.
+
 ## [4.1.0] - 2026-11-13
 
 ### Added

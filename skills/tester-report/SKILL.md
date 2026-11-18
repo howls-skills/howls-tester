@@ -1,6 +1,6 @@
 ---
 name: tester-report
-description: Tester role — builds the test result report (Markdown file) from a run checklist/test case .xlsx and the bug batches, with the acceptance verdict — Pass/Fail/Untested/N/A per sheet and per priority, % tested, % pass, bug table with evidence links by Testcase_ID (web screenshots, API request + response), cases needing confirmation, untested cases, number of questions – answers in the Note sheet, bug status per batch (open / verified / reopened) and the verdict Đạt / Không đạt for Gate 2. Use when the user or PM says "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "tổng hợp kết quả test", "nghiệm thu", or a checklist run (tester-run) just finished. Not for: code review or lint/unit tests (dev-review), run progress reports (pm-orchestrate), release notes (devops-release).
+description: 'Tester role: builds the Markdown test result report from a run checklist / test case .xlsx and the bug batches: results per sheet and priority, bug table with evidence by Testcase_ID, and the acceptance verdict Đạt / Không đạt for Gate 2. Use for "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "nghiệm thu", or after a tester-run. Not for: code review (dev-review), release notes (devops-release).'
 ---
 
 # Test result report
@@ -43,7 +43,7 @@ python "<SKILL_DIR>/scripts/build_report.py" <checklist.xlsx> [--screenshots <th
 
 The script does not read bug batches; after building the report, read every `.howl/tester/batches/bug-*.md` of the checklists in the report (`checklist:` in the frontmatter) and append:
 
-1. Table **Batch | block | major | minor | open | fixed | verified | reopened | wontdo**, one row per batch + a Tổng row.
+1. Table **Batch | block | major | minor | open | fixed | verified | reopened | wontdo**, one row per batch + a Tổng row (`fixed` = fixed by dev, retest not finished; status values: `references/conventions.md` § 5).
 2. Bugs not `verified` and not `wontdo` (Testcase_ID, severity, status, Evidence path, Source). Read columns by name; old batches without the Source column count as `-`. `wontdo` bugs are listed separately with the reason (the Root cause column of the fix batch) and do not count toward the verdict.
 3. **Kết luận nghiệm thu** (evidence for Gate 2 of `pm-orchestrate`; the user decides):
    - `Đạt`: no `block` bug left un-`verified`, no High case left untested;
@@ -54,4 +54,3 @@ The script does not read bug batches; after building the report, read every `.ho
 
 - `Read` the report back and check the numbers match what was just tested.
 - Tell the user (or PM): file path, total cases, bug count, bugs **missing evidence** (suggest adding them with `tester-evidence`), untested cases, acceptance verdict.
-- The **Mã bug** column in the checklist is filled by no skill: the user fills it by hand after logging the bug in the project's bug tracker.

@@ -1,6 +1,6 @@
 ---
 name: tester-evidence
-description: Tester role — saves bug evidence during blackbox testing. Web (Orca browser or Playwright) — a screenshot with a red box around the failing area + a red text note right on the image; API — request + response (HTTP status, headers with auth masked, body) saved to a .txt/.json file. Files are named after the failing case's Testcase_ID (e.g. XDS-12.png, XDS-12a/b/c.png, ADH-3.txt) and stored in the Screenshots folder of the site menu / API group; the path goes into the Evidence path column of the bug batch. Use while running a checklist/test case (tester-run) when a case fails or still fails on retest, when the user says "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "đánh dấu lỗi lên ảnh", "lưu bằng chứng lỗi API", "lưu response lỗi", or needs a red box / note added to an existing bug screenshot. Not for: root-cause diagnosis or server logs (dev-bugfix), post-deploy incidents (devops-monitor).
+description: 'Tester role: saves bug evidence during blackbox testing: a web screenshot with a red box and red note on the failing area, or an API request + response file, named after the failing Testcase_ID. Use when a case fails or still fails on retest, or for "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "lưu bằng chứng lỗi API", "lưu response lỗi". Not for: root-cause diagnosis (dev-bugfix), post-deploy incidents (devops-monitor).'
 ---
 
 # Bug evidence: red-boxed screenshot (web) / request + response (API)
@@ -15,15 +15,11 @@ Root folder `testlog_dir` and the browser driver `browser` come from `.howls-tes
 
 ## 1. Location and file name
 
-- Folder: `<testlog_dir>/<business-group>/Screenshots/<Tên menu trên site hoặc nhóm API>/` — web: folder name equals the **menu name** shown on the site; API: the resource group name (sheet name) (e.g. `<testlog_dir>/6. Văn hóa - xã hội/Screenshots/Duyệt khu dân cư văn hóa/`). Create the folder at the start of the test session.
+- Folder: `<testlog_dir>/<business-group>/Screenshots/<Tên menu trên site hoặc nhóm API>/` — web: folder name equals the **menu name** shown on the site; API: the resource group name (sheet name). Create the folder at the start of the test session.
 - File name (image or API evidence) = **Testcase_ID** (column A) of the failing case in the sheet under test, **never** BUG-01, BUG-02… E.g. testing sheet "Xem DS", case `XDS-12` fails → `XDS-12.png`.
 - One bug needs several images → add a letter suffix in step order: `XDS-12a.png`, `XDS-12b.png`, `XDS-12c.png` (then no unsuffixed `XDS-12.png`).
 - Keep the ID exactly as shown in the checklist (prefix in cell F2 of the sheet + `-` + number); never turn `-` into `_`.
-- Column A is a formula, so its value cannot be read directly → look up the ID with the script:
-  ```
-  python "<SKILL_DIR>/scripts/testcase_id.py" <checklist.xlsx> "<Tên sheet>" ["từ khóa tên case" | số dòng]
-  ```
-  Prints `dòng <n>  <Testcase_ID>  <Tên test case>`. Check it is the row of the case under test before naming.
+- Look the ID up with `testcase_id.py` (`references/conventions.md` § 2), never from the cell.
 - Several cases with the same root cause → each Fail case still gets its own image under its own ID.
 - Always absolute paths, `/` separators.
 
@@ -102,5 +98,5 @@ HTTP <mã> <mô tả>
 
 ## 5. After capturing
 
-- Write the evidence file name (= Testcase_ID) into the note of the Fail case. **Never fill the Mã bug column** — the user fills it by hand.
+- Write the evidence file name (= Testcase_ID) into the note of the Fail case (never the Mã Bug column: `references/conventions.md` § 2).
 - The evidence path (several files separated by `, `) goes into the **Evidence path** column of the bug row in batch `.howl/tester/batches/bug-NN.md` (`references/conventions.md` § 5). Skill `tester-report` attaches images / evidence files by Testcase_ID when it builds the report.

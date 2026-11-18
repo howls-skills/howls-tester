@@ -1,6 +1,6 @@
 ---
 name: tester-testcase
-description: Tester role — writes a blackbox checklist OR test case workbook (.xlsx) for a web app and/or API from an SRS (the original or `.howl/ba/srs/<slug>.md` from the BA) and/or an API spec (OpenAPI, Postman), on a fixed template, at test level `happy` / `normal` / `carefully` (default `level` in .howls-tester.json, else `normal`), never reading source code; `audit` lists SRS lines that have no case. Use when the user or PM asks "viết checklist", "viết test case", "tạo checklist từ SRS", "viết checklist API", "bổ sung checklist cho màn hình …", "kiểm tra độ phủ test case", or hands over an SRS (.pdf/.docx/.md) / API spec; also when the user answers document-analysis questions asked earlier — records question + answer in the Note sheet. Commands `write <SRS> [--level happy|normal|carefully]` · `audit <SRS> <file.xlsx>`. Not for unit tests (dev-implement), writing / editing the SRS or design (ba-srs, ba-design), running tests (tester-run).
+description: 'Tester role: writes a blackbox checklist or test case workbook (.xlsx) for a web app and/or API from an SRS and/or API spec at test level happy / normal / carefully, and records answered SRS questions in the Note sheet; `audit` lists SRS lines with no case. Use for "viết checklist", "viết test case", "tạo checklist từ SRS", "viết checklist API", "độ phủ test case". Not for: unit tests (dev-implement), running tests (tester-run).'
 argument-hint: write <SRS> [--level happy|normal|carefully] | audit <SRS> <file.xlsx>
 ---
 
@@ -10,7 +10,7 @@ argument-hint: write <SRS> [--level happy|normal|carefully] | audit <SRS> <file.
 
 Project override: if `.claude/skills/tester-testcase-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-**Blackbox**: the only sources are documents — the original SRS or the BA's SRS `.howl/ba/srs/<slug>.md`, the API spec, BA decisions in the Note sheet; table / column names for DB-check cases come from the Data model section of the BA design `.howl/ba/design/<slug>.md`. **Never read source code.** Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
+**Blackbox** (`references/conventions.md`): sources are the original SRS or the BA's `.howl/ba/srs/<slug>.md`, the API spec, BA decisions in the Note sheet, and for DB-check table / column names the Data model of `.howl/ba/design/<slug>.md`. Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
 
 **App type** per `app_types` in the config: `web` → write per screen / control (§ 1–3b); `api` → write per endpoint (§ 3c); a project with both → web sheets and API sheets in one file or separate files, ask the user if unclear. The common rules (Note, writing rules, DB checks, priority, building the file) apply to both.
 
@@ -26,28 +26,13 @@ SRS analysis, sheet split, per-control layout, business logic, case sets, DB che
 | File name | `<file_prefix>Checklist_<TenChucNang>.xlsx` | `<file_prefix>TestCase_<TenChucNang>.xlsx` |
 | `mode` in the JSON spec | `"checklist"` | `"testcase"` |
 
-- The user says "checklist" → checklist; "test case" → test case; unclear → ask. Turning an existing checklist into a test case: keep every case, only fill column D (and C, E).
+- The user says "checklist" → checklist; "test case" → test case; unclear → ask. Turning an existing checklist into a test case: keep every case, only fill column D (and C, E). Step-writing rules: `references/writing-rules.md`.
 
-**Writing steps (test case mode only):**
-- Number `1.`, `2.`, `3.`…; **one action** per step; start with a verb: Truy cập, Chọn, Nhập, Nhấn, Tích chọn, Tải lên, Kiểm tra.
-- (Web) Step 1 is always how to **reach the screen / state under test** (e.g. `1. Truy cập menu Văn hóa - Xã hội › Khu dân cư văn hóa › Đề xuất khu dân cư văn hóa`). The next case in the same group with the same starting point still writes it in full, never "như case trên".
-- Name controls exactly as the SRS does, in square brackets: `Nhấn nút [Gửi duyệt]`, `Nhập [Tên đợt đề xuất]`, `Chọn [Trạng thái] = Nháp`. Concrete data goes in the step or in column E: `2. Nhập [Từ khóa] = "dot"`.
-- The last step is the action that causes the result (Nhấn Lưu / Tìm kiếm / Xác nhận), or a check step (`Kiểm tra danh sách`, `Truy vấn bảng <bảng> theo <mã>`). Cases with different roles put the role at the start of the step: `1. CV: …`, `4. TP: …`.
-- The expected result (F) is the result **after the last step**. A check at a middle step is written `Bước 2: …` in F.
-- (API) Steps give method + URL (`{base_url}/orders/{id}`), headers (`Authorization: Bearer <token>`, never a real token), body; the last step is `Gửi request`, then `Kiểm tra response` / `Truy vấn bảng <bảng> theo <khoá>`. E.g. `1. Gửi POST {base_url}/orders, header Authorization: Bearer <token>, body ở cột E`, `2. Kiểm tra response`.
-
-- Example (one case) — Checklist: B `Kiểm tra gửi duyệt khi hồ sơ chưa có khu dân cư` · F `- Hiển thị thông báo “Hồ sơ phải có ít nhất một khu dân cư trước khi gửi duyệt.”`
-  Test case: C `Tồn tại hồ sơ trạng thái Nháp chưa có khu dân cư` · D `1. Truy cập menu … › Đề xuất khu dân cư văn hóa`, `2. Tìm hồ sơ ở tiền điều kiện`, `3. Nhấn icon [Gửi duyệt] trên dòng hồ sơ` · F as above.
-
-Goal: from the SRS, produce `<testlog_dir>/<business-group>/<file_prefix>Checklist_<TenChucNang>.xlsx` exactly the way a tester writes it by hand (layout, wording, standard case sets, priorities), but **complete per the SRS, without duplicates, with verifiable expected results**.
+Goal: from the SRS, produce `<testlog_dir>/<business-group>/` + the file name of § 0 (`Checklist_` or `TestCase_`), exactly the way a tester writes it by hand (layout, wording, standard case sets, priorities), but **complete per the SRS, without duplicates, with verifiable expected results**.
 
 Project config (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, and when present `level`, `db`, `api.spec`) is read from `.howls-tester.json` in the working folder; missing → ask once, then write the file. Schema: `references/conventions.md` § 1.
 
-Resources in the skill:
-- `references/bo-case-chuan.md` — the **standard case sets** that must be used. Read before writing.
-- `references/test-common.md` — the **shared case library** (summary of the user's `assets/TEST_common.xlsx`): extra cases per control type (form, date, number, email, dropdown, checkbox, textarea, grid, upload/import, search, Thêm/Sửa/Xem/Xoá/Làm mới buttons, permissions, password). Read to add cases after taking the standard set.
-- `scripts/build_checklist.py` — builds the xlsx from a JSON spec. **The tester's fixed template is embedded in the script** (described in `references/template.md`), no external template file.
-- `scripts/ghi_note.py` — writes **document-analysis questions + the user's answers** into the Note sheet of the checklist / test case (§ 1b). Edits the XML directly, so no images or old notes are lost.
+Before writing, read `references/bo-case-chuan.md` (the standard case sets, mandatory); `references/test-common.md` (extra cases per control type, from `assets/TEST_common.xlsx`) adds to them.
 
 ## 0b. Test level (`--level`, default `level` in `.howls-tester.json`, else `normal`)
 
@@ -58,8 +43,7 @@ Resources in the skill:
 | `carefully` | `normal` + the `references/test-common.md` library + the often-forgotten group §18 (boundary data, history, cross-screen impact). |
 
 - § numbers are sections of `references/bo-case-chuan.md`. The level changes neither template, wording nor priority; only the number of cases.
-- Every "write only what the screen has" rule (§ 3) applies at every level.
-- Adding cases to an existing file at a higher level: insert into the right H1 group (`references/writing-rules.md`), never a separate section.
+- § 3 "write only what the screen has" applies at every level; cases added at a higher level go into their H1 group (`references/writing-rules.md`).
 
 ## 1. Read the SRS (and the API spec)
 
@@ -70,23 +54,12 @@ Resources in the skill:
 3. For **each screen** (codes like `XXX.01`, `XXX.02`…) note:
    precondition, user role, access menu; the field table (name, control type, length, default value, required, constraints); every message / toast / popup (copied **verbatim**); the status flow (Nháp → Chờ duyệt → …) and actions allowed in each status; impact on other screens / functions, processing history, permissions.
 4. List the SRS points that are **ambiguous or contradictory** (e.g. a rule exists but the button is not shown) → "Câu hỏi cho BA" list, **never guess**. If a BA decision exists (in the Note sheet of the checklist, or the user says so), apply it.
-   **Question format (mandatory):** a **table** with 5 columns:
-
-   | STT | Chức năng | Mô tả thắc mắc | Hệ thống hiện tại | Đề xuất |
-   |---|---|---|---|---|
-   | 1 | Khu dân cư văn hóa > Phê duyệt khu dân cư văn hóa > Xem danh sách (SRS KDCVH.04, tr. 12) | Danh sách sắp xếp theo tiêu chí nào? SRS không ghi. | Đang xếp theo Tên A→Z | Mới nhất lên đầu (theo Ngày gửi giảm dần) |
-
-   - **STT**: continuous numbering so the user can answer by number.
-   - **Chức năng**: path `Menu cha > Menu chức năng > Màn hình / chức năng con`, plus the control if needed (e.g. `… > Thêm mới > trường Mã đăng ký`). **Always append the SRS section and page number** in parentheses at the end (e.g. `(SRS II.2.5.1.6, tr. 150–153)`) so the reader opens the right page. .docx SRS: take the real page number (Word COM on Windows: `Paragraph.Range.Information(3)` on heading lines; or export to PDF with `soffice --headless --convert-to pdf` and look the page up), never estimate.
-   - **Mô tả thắc mắc**: ask precisely what is unclear / contradictory in the SRS; quote or restate the SRS sentence (which row of the field table, which point) so the reader knows where it is.
-   - **Hệ thống hiện tại**: behaviour seen on the running app (if looked at); otherwise **leave empty**.
-   - **Đề xuất**: what you want, or the reading the BA must confirm.
-   Unanswered questions stay in the "Câu hỏi đang chờ" table when repeated, STT unchanged. Questions the user **has answered** are written, question and answer, into the **Note sheet** of the file (§ 1b).
-5. **No code reading, the SRS is the reference.** Priority: **BA decision (Note) > SRS > BA design**. DB tables / columns and endpoints the SRS does not give come from the BA design (`.howl/ba/design/<slug>.md`, Data model / API contract), noted as source "theo design"; not in the design either → write `<bảng>.<cột>` and add it to the "Cần hỏi BA" list. Expected results always follow the SRS, never the running system.
+   Format: the 5-column question table of `references/note-qa.md` (load it). Answered questions go to the Note sheet (§ 1b).
+5. Priority: **BA decision (Note) > SRS > BA design**. DB tables / columns and endpoints the SRS does not give come from the BA design (`.howl/ba/design/<slug>.md`, Data model / API contract), noted as source "theo design"; not in the design either → write `<bảng>.<cột>` and add it to the "Cần hỏi BA" list. Expected results always follow the SRS, never the running system.
 
 ## 1b. Record questions – answers in the Note sheet (mandatory)
 
-Whenever the user answers a document-analysis question, load `references/note-qa.md` (which questions, Note table columns, `qa.json`, `ghi_note.py`) and follow it.
+Whenever the user answers a document-analysis question, load `references/note-qa.md` (which questions, Note table columns, `qa.json`, `ghi_note.py`) and follow it. Project / module-specific BA decisions go there, never into the skill.
 
 ## 2. Split into sheets
 
@@ -101,7 +74,7 @@ The layout is **not fixed**. It follows the **screen description table in the SR
 1. List **every control** of the screen in the SRS STT order (textbox, combobox, date, file, table, each button, each action icon, pagination, popup…). Skip none, including secondary buttons (Thêm mới, Quay lại, Lịch sử xử lý…).
 2. For **each control**, create a group `[H1] <Tên control theo SRS>` and write **all** its cases before moving to the next control:
    - the standard set for the control type (`references/bo-case-chuan.md`), e.g. a textbox gets default/placeholder, maxlength, special characters, HTML, whitespace, digits, plus that field's own search/validation;
-   - extra cases from `references/test-common.md` in the section for the control type (e.g. number field, email, dropdown from a catalogue, renamed file extension, search with Enter / `%`). Take only cases that fit the control's SRS constraints, rewrite them in checklist style, no overlap with the standard set;
+   - extra cases from `references/test-common.md` for the control type (its "How to use" rules apply);
    - every constraint, message and display condition the SRS gives on that control's row;
    - success/failure and the confirmation popup (Xác nhận/Đóng) of that control.
    Use `[H2]` to split inside one control (e.g. a "Kiểm tra hiển thị dữ liệu" group in the list table, a popup group under the Gửi duyệt button).
@@ -158,25 +131,13 @@ To produce or regenerate the xlsx, load `references/build-xlsx.md` (`spec.json`,
 
 ## 6. Self-check before delivery
 
-Against each screen in the SRS:
-- [ ] Number of control H1 groups = number of STT rows in the screen table, same order.
-- [ ] Each control has the full standard set for its control type, and every constraint on its row.
-- [ ] Each button / action icon has its own H1 group; each popup has show + confirm + cancel cases.
-- [ ] Every SRS message appears verbatim in at least 1 case; every status transition and every "only shown in status …" rule has a case.
-- [ ] Permission, cross-screen impact and processing-history groups **exist only when the screen has** that function; no group/case for a function the screen lacks.
-- [ ] (Screen with statuses) every cell of the Status × Action matrix has a case; (screen in a process) each process branch it takes part in has at least 1 flow.
-- [ ] Every data-changing control has DB-check cases (on success and on failure / Cancel).
-- [ ] No expected result taken from system behaviour instead of the SRS; no case based on reading code.
-- [ ] The case set matches the chosen level (§ 0b): `happy` has no validation cases, `carefully` has all the extras.
-- [ ] No case missing priority or name, no duplicate results. Checklist: column D empty in every case. Test case: every case has numbered steps; web: step 1 is the path to the screen; API: method, URL, header, body present.
-- [ ] (API) Each endpoint in the spec / SRS has its own H1 group with authentication, permission, validation, not-found cases and a DB check when it changes data.
-- [ ] Every answered document-analysis question is in the Note sheet (question + answer + related cases); a regenerated / `_v<n+1>` file keeps all questions of the old version.
+Re-check each screen against: § 0 (columns per document type), § 0b (level), § 3 (one H1 per SRS control in STT order, write only what the screen has), § 3b (Status × Action cells, one flow per process branch), § 3c (API), `references/writing-rules.md` (expected results from the SRS, DB checks, priority, duplicates, spelling), § 1b (every answered question in Note, carried into a `_v<n+1>` file).
 
 ## 7. Report back to the user
 
 Reply briefly in Vietnamese:
 - Document type (checklist / test case), file path, number of sheets, cases per sheet (High/Medium/Low).
-- **Câu hỏi cho BA**: ambiguous / contradictory SRS points, as the **5-column table** in § 1, step 4 (STT | Chức năng | Mô tả thắc mắc | Hệ thống hiện tại | Đề xuất), naming affected cases in Mô tả thắc mắc.
+- **Câu hỏi cho BA**: ambiguous / contradictory SRS points, as the question table (§ 1, step 4), naming affected cases in Mô tả thắc mắc.
 - **Đã ghi vào sheet Note**: number of questions – answers written / updated, in which file (§ 1b).
 - **Cần hỏi BA**: DB tables / columns still `<bảng>.<cột>` (not in the design), with related cases.
 - Test level used (`happy` / `normal` / `carefully`) and assumptions made (if any).
@@ -184,16 +145,3 @@ Reply briefly in Vietnamese:
 ## 7b. `audit`: coverage check (does not edit the file)
 
 On `audit <SRS> <file.xlsx>`, load `references/audit.md` (coverage rules, levels, findings format).
-
-## 8. Where to change what
-
-| To add / change | File (in the plugin) |
-|---|---|
-| Process, SRS analysis, test level, sheet split, layout, self-check, report | `skills/tester-testcase/SKILL.md`, matching section |
-| Writing rules, building the xlsx, audit; standard case set per control type | `skills/tester-testcase/references/` `writing-rules.md`, `build-xlsx.md`, `audit.md`; `bo-case-chuan.md` |
-| Shared sample cases (new `TEST_common.xlsx`) | overwrite `skills/tester-testcase/assets/TEST_common.xlsx`, update `references/test-common.md` |
-| Excel template (columns, formulas, formatting) | `scripts/build_checklist.py` (`TEMPLATE_B64` and formulas) + `references/template.md`, both must match |
-| Note sheet Q&A table | `references/note-qa.md` + `scripts/ghi_note.py` (`COLS`, `TITLE`), both must match; then `python tests/smoke_test.py --sync` (copies `ghi_note.py` into tester-run) |
-| Project config, xlsx rules, opening the browser | edit `shared/conventions.md`, then `python tests/smoke_test.py --sync` copies it into each skill; never edit the copy `references/conventions.md` |
-
-Project / module-specific BA decisions (not general rules) **never** go into the skill: write them in the Note sheet of that checklist (§ 1b).

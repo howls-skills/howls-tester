@@ -2,6 +2,13 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [5.0.0] - 2026-11-19
+
+### Changed
+
+- **BREAKING:** trình duyệt test web không còn tự chuyển sang Playwright khi Orca không chạy. Thứ tự chọn: dòng `Browser:` trong brief của PM, rồi khoá `browser` trong `.howls-tester.json`, rồi `orca`. Playwright chỉ dùng khi brief hoặc khoá đó ghi rõ. Driver đã chọn lỗi thì tester không tự đổi: chạy theo brief thì báo `STATUS: BLOCKED`, chạy độc lập thì hỏi người dùng một lần rồi ghi khoá `browser`.
+- Khoá `level` trong `.howls-tester.json`: ghi rõ rằng khi có giá trị thì nó thắng mức `pm-orchestrate` đề xuất theo rủi ro ở Gate 1; muốn dùng mức theo rủi ro thì để trống.
+
 ## [4.2.0] - 2026-11-18
 
 Cô đọng: mỗi luật một chủ. Không đổi script, tên cột, tên sheet hay lời case.

@@ -19,11 +19,11 @@ Placed in the project's **working directory** = the project root: the git top le
 | `testlog_dir` | no | Root folder for checklists, bug evidence, reports, `/` separators. **Default `.howl/tester`** (relative to the working directory, next to howls-team's `.howl/pm`, `.howl/ba`, `.howl/dev`); set it only to put things elsewhere. Split inside by `<business-group>/` | all skills |
 | `tester` | yes | Tester name: creator, reviewer, tester column | tester-testcase, tester-run, tester-report |
 | `app_types` | yes | Application types to test: `["web"]`, `["api"]` or `["web", "api"]` | all skills |
-| `level` | no | Default test level when writing test cases: `happy` (success paths only), `normal` (standard case set), `carefully` (adds the TEST_common library + often-forgotten groups). Default `normal`; defined in `tester-testcase` | tester-testcase, tester-run |
+| `level` | no | Default test level when writing test cases: `happy` (success paths only), `normal` (standard case set), `carefully` (adds the TEST_common library + often-forgotten groups). Default `normal` standalone; when set it also overrides the level `pm-orchestrate` proposes by risk at Gate 1 (leave it out to keep that default); defined in `tester-testcase` | tester-testcase, tester-run |
 | `db` | no | `{ "type": "...", "query_hint": "..." }`: DB type and how to query it to check data (e.g. a client command, a preconfigured connection name). **Never** a password | tester-testcase, tester-run |
 | `api` | for API tests | `{ "base_url": "...", "auth": "...", "token_env": "...", "spec": "...", "tool": "..." }`: base URL; how authentication works (e.g. `Bearer token`, `API key header X-Api-Key`); **name of the environment variable** holding the token (never the token); API spec file (OpenAPI / Postman collection); the project's API tool (e.g. `newman`, `httpie`), empty → `curl` | tester-testcase, tester-run, tester-evidence |
 | `site_url` | for web tests | URL of the web application under test. Absent → `envs.test.url` from `.howl/config.yaml` when present | tester-run, tester-evidence |
-| `browser` | no | Browser driver for web tests: `orca` or `playwright`. Absent → `orca` when `orca status --json` reports `.result.runtime.reachable == true` (CLI: `orca` on PATH, else `/Applications/Orca.app/Contents/Resources/bin/orca`), otherwise `playwright`. A PM brief line `Browser:` wins over both | tester-run, tester-evidence |
+| `browser` | no | Browser driver for web tests: `orca` (default) or `playwright`. Order: the PM brief's `Browser:` line, then this key, then `orca`; Playwright is used only when one of the first two names it. The chosen driver is unreachable or fails (Orca: `orca status --json` → `.result.runtime.reachable` is not `true`; CLI: `orca` on PATH, else `/Applications/Orca.app/Contents/Resources/bin/orca`) → never switch driver yourself: under a brief `STATUS: BLOCKED — browser <driver>: <error>`; standalone, ask the user once and write this key | tester-run, tester-evidence |
 | `auth_state` | no | Playwright only, optional: storage-state file to save the web login as well (the persistent project profile already keeps it) (e.g. `.auth/state.json`); add it to `.gitignore` | tester-run |
 | `tmp_dir` | no | Temp-file folder (JS scripts run through `browser_run_code_unsafe`…), default `.playwright-mcp/tmp` | tester-run, tester-evidence |
 | `report_name` | no | Report name pattern, default `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | tester-report |
@@ -87,7 +87,7 @@ HOWL_LOGIN_PASSWORD=<mật khẩu>
 - **Stop, do not retry** when: still on the login page, wrong user / password, account locked, or OTP / 2FA / captcha / SSO / passkey needs an outside action. Ask the user to **log in by hand** in the open browser window (Orca: that visible tab; the login then persists in the profile) and continue only after they confirm. Wrong password → ask whether to update `.env`.
 - Never print the password to the screen, checklist, report, bug batch or evidence; never take a screenshot while a form holds the password.
 
-### 3a. Orca (preferred; works from any agent CLI through the shell)
+### 3a. Orca (default; works from any agent CLI through the shell)
 
 CLI: `orca` on PATH, else `/Applications/Orca.app/Contents/Resources/bin/orca`. Add `--json` to read results.
 
@@ -97,7 +97,7 @@ CLI: `orca` on PATH, else `/Applications/Orca.app/Contents/Resources/bin/orca`. 
 4. **Act.** `orca snapshot --page <id> --interactive` gives element refs `@eN`; then `orca click|fill|select|check|hover|upload --page <id> --element @eN [--value …|--files …]`, `orca type --input …`, `orca keypress --key …`. Refs die on navigation (error `browser_stale_ref`) → snapshot again. Wait with `orca wait --page <id> --text|--selector|--url|--load`. Page text: plain `orca snapshot --page <id>` or `orca exec --page <id> --command "read"`. JS dialogs: `orca dialog accept|dismiss`.
 5. **Screenshot.** `orca screenshot --page <id>` (viewport) and `orca full-screenshot --page <id>` save a PNG and print its path; in Orca's desktop browser the image is in CSS pixels.
 
-### 3b. Playwright MCP (fallback)
+### 3b. Playwright MCP (only when the brief or the config names it, § 1)
 
 Tests run on a **persistent per-project Chrome profile** (never the machine's real profile): the wrapper gives profile `~/.howl/playwright-profiles/<project>`; profile held by another session → `<project>-2`, `-3`…; profiles are never deleted, so the login survives between runs.
 

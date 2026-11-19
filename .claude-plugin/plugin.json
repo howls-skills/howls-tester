@@ -1,7 +1,7 @@
 {
   "name": "howls-tester",
-  "version": "4.2.0",
-  "description": "Bộ skill vai Tester (blackbox) dùng chung nhiều dự án, ứng dụng web và/hoặc API, mọi tech stack: viết checklist / test case Excel từ SRS hoặc đặc tả API theo mức happy / normal / carefully và audit độ phủ, chạy test (web bằng trình duyệt Orca (dự phòng Playwright) trên profile riêng theo dự án, tự đăng nhập bằng tài khoản test trong .howl/tester/.env, API bằng HTTP) ghi kết quả ngay từng case, gom batch bug và retest theo batch fix của dev, lưu bằng chứng lỗi (ảnh khoanh đỏ, request + response), báo cáo kết quả kiểm thử + kết luận nghiệm thu; cấu hình từng dự án qua .howls-tester.json.",
+  "version": "5.0.0",
+  "description": "Bộ skill vai Tester (blackbox) dùng chung nhiều dự án, ứng dụng web và/hoặc API, mọi tech stack: viết checklist / test case Excel từ SRS hoặc đặc tả API theo mức happy / normal / carefully và audit độ phủ, chạy test (web bằng trình duyệt Orca, hoặc Playwright khi brief / cấu hình ghi rõ, trên profile riêng theo dự án, tự đăng nhập bằng tài khoản test trong .howl/tester/.env, API bằng HTTP) ghi kết quả ngay từng case, gom batch bug và retest theo batch fix của dev, lưu bằng chứng lỗi (ảnh khoanh đỏ, request + response), báo cáo kết quả kiểm thử + kết luận nghiệm thu; cấu hình từng dự án qua .howls-tester.json.",
   "author": {
     "name": "Howl"
   },

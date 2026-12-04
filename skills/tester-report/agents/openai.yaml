@@ -1,0 +1,5 @@
+interface:
+  display_name: "Tester Report"
+  short_description: "Generate Markdown test report and Gate 2 acceptance verdict from run .xlsx."
+policy:
+  allow_implicit_invocation: false

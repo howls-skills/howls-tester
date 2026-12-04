@@ -1,6 +1,6 @@
 ---
 name: tester-run
-description: 'Tester role: runs blackbox tests from a checklist / test case .xlsx against the running app (web or API), writes Pass/Fail/N/A right after each case, gathers Fail cases into a bug batch for the PM, and `retest <fix-NN>` re-runs fixed bugs. Use for "chạy test", "test checklist", "chạy test case", "test API", "retest fix-NN", "kiểm tra lại bug đã sửa". Not for: writing test cases (tester-testcase), fixing bugs (dev-bugfix).'
+description: 'Tester role: runs blackbox web/API tests from an .xlsx checklist, writes Pass/Fail/N/A per case, gathers bug batches and runs `retest <fix-NN>`. Triggers: "chạy test", "test checklist", "test API", "retest". Not for: writing cases (tester-testcase).'
 argument-hint: run <file.xlsx> [<sheet>] | retest <fix-NN>
 ---
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Tester Evidence"
+  short_description: "Save annotated web bug screenshots or redacted API request/response files."
+policy:
+  allow_implicit_invocation: false

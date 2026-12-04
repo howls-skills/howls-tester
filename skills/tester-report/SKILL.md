@@ -1,6 +1,7 @@
 ---
 name: tester-report
-description: 'Tester role: builds the Markdown test result report from a run checklist / test case .xlsx and the bug batches: results per sheet and priority, bug table with evidence by Testcase_ID, and the acceptance verdict Đạt / Không đạt for Gate 2. Use for "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "nghiệm thu", or after a tester-run. Not for: code review (dev-review), release notes (devops-release).'
+description: 'Generate Markdown test report and Gate 2 acceptance verdict from a run .xlsx checklist and bug batches.'
+disable-model-invocation: true
 ---
 
 # Test result report

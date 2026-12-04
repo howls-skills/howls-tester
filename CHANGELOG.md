@@ -2,6 +2,23 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [6.0.0] - 2026-12-04
+
+### Added
+
+- `tester-testcase`: nhánh nhanh (fast-path) cho `--level happy` — đọc thẳng mục `## Acceptance`, `## Interfaces`, bảng dữ liệu (kể cả `## Technical notes & Test seams` nhúng trong SRS) và `references/build-xlsx.md`, **không nạp** `bo-case-chuan.md` (17 KB) hay `test-common.md` (15 KB), giảm ~8K token mỗi lượt viết checklist mức `happy`.
+
+### Changed
+
+- **BREAKING:** đặt `disable-model-invocation: true` (+ `agents/openai.yaml`) cho `tester-testcase`, `tester-evidence` và `tester-report` để giảm always-loaded context load; rút gọn `description` của `tester-run` ≤ 240 ký tự.
+- Đồng bộ mô tả mặc định của `level` giữa `tester-testcase` và `shared/conventions.md` (`happy` theo rủi ro trong `pm-orchestrate`, `normal` khi chạy độc lập).
+
+## [5.0.1] - 2026-11-24
+
+### Changed
+
+- README: account agy gọi bằng `howl agy` thay cho `hag`.
+
 ## [5.0.0] - 2026-11-19
 
 ### Changed

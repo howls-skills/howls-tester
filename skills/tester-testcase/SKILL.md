@@ -1,6 +1,7 @@
 ---
 name: tester-testcase
-description: 'Tester role: writes a blackbox checklist or test case workbook (.xlsx) for a web app and/or API from an SRS and/or API spec at test level happy / normal / carefully, and records answered SRS questions in the Note sheet; `audit` lists SRS lines with no case. Use for "viết checklist", "viết test case", "tạo checklist từ SRS", "viết checklist API", "độ phủ test case". Not for: unit tests (dev-implement), running tests (tester-run).'
+description: 'Write blackbox checklist/test case .xlsx from SRS/API spec (happy/normal/carefully) and audit coverage.'
+disable-model-invocation: true
 argument-hint: write <SRS> [--level happy|normal|carefully] | audit <SRS> <file.xlsx>
 ---
 
@@ -10,7 +11,7 @@ argument-hint: write <SRS> [--level happy|normal|carefully] | audit <SRS> <file.
 
 Project override: if `.claude/skills/tester-testcase-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-**Blackbox** (`references/conventions.md`): sources are the original SRS or the BA's `.howl/ba/srs/<slug>.md`, the API spec, BA decisions in the Note sheet, and for DB-check table / column names the Data model of `.howl/ba/design/<slug>.md`. Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
+**Blackbox** (`references/conventions.md`): sources are the original SRS or the BA's `.howl/ba/srs/<slug>.md` (including its inline `## Technical notes & Test seams` for M/CRUD features), the API spec, BA decisions in the Note sheet, and for DB-check table / column names the Data model of `.howl/ba/design/<slug>.md` when present. Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
 
 **App type** per `app_types` in the config: `web` → write per screen / control (§ 1–3b); `api` → write per endpoint (§ 3c); a project with both → web sheets and API sheets in one file or separate files, ask the user if unclear. The common rules (Note, writing rules, DB checks, priority, building the file) apply to both.
 
@@ -32,15 +33,18 @@ Goal: from the SRS, produce `<testlog_dir>/<business-group>/` + the file name of
 
 Project config (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, and when present `level`, `db`, `api.spec`) is read from `.howls-tester.json` in the working folder; missing → ask once, then write the file. Schema: `references/conventions.md` § 1.
 
-Before writing, read `references/bo-case-chuan.md` (the standard case sets, mandatory); `references/test-common.md` (extra cases per control type, from `assets/TEST_common.xlsx`) adds to them.
+Load reference files **progressively by test level** (never preload unused libraries):
+- **`happy` (fast-path)**: load **only** `references/build-xlsx.md` (skip `references/bo-case-chuan.md`, `references/test-common.md`, and `references/writing-rules.md` unless editing existing cases). Write directly from SRS `## Acceptance`, `## Interfaces` (screens / endpoints) and DB table names: 1 `Check giao diện` per screen + 1 valid-data success case per control/action/endpoint/allowed status transition + 1 DB check per write operation + 1 main end-to-end flow per process.
+- **`normal`**: load `references/bo-case-chuan.md` and `references/writing-rules.md`.
+- **`carefully`**: load `references/bo-case-chuan.md`, `references/writing-rules.md` and `references/test-common.md`.
 
-## 0b. Test level (`--level`, default `level` in `.howls-tester.json`, else `normal`)
+## 0b. Test level (`--level`, default `happy` by risk under `pm-orchestrate` · `normal` standalone · `.howls-tester.json` `level` overrides when set)
 
 | Level | Cases written |
 |---|---|
-| `happy` | §1 "Check giao diện"; each control / button / endpoint only the **success case with valid data** (§2 "Nhập đầy đủ hợp lệ", successful confirmation in §14–§16, §19 "dữ liệu hợp lệ"); 1 case per allowed status transition; DB check on success; screen in a process: 1 main flow (layer 3). |
-| `normal` | `happy` + every standard set §1–§17, §19 per control type (validation, boundaries, verbatim SRS error messages, forbidden cells of the Status × Action matrix, permissions the SRS has, DB on failure / Cancel); 1 flow per process branch. |
-| `carefully` | `normal` + the `references/test-common.md` library + the often-forgotten group §18 (boundary data, history, cross-screen impact). |
+| `happy` | Fast-path (above): 1 `Check giao diện` per screen; 1 valid-data success case per control / action / endpoint and per allowed status transition; 1 DB check on write success; 1 main flow per process. Skip `bo-case-chuan.md` and `test-common.md`. |
+| `normal` | `happy` + every standard set §1–§17, §19 per control type in `references/bo-case-chuan.md` (validation, boundaries, verbatim SRS error messages, forbidden Status × Action cells, SRS permissions, DB on failure / Cancel); 1 flow per process branch. |
+| `carefully` | `normal` + `references/test-common.md` + often-forgotten group §18 (boundary data, history, cross-screen impact). |
 
 - § numbers are sections of `references/bo-case-chuan.md`. The level changes neither template, wording nor priority; only the number of cases.
 - § 3 "write only what the screen has" applies at every level; cases added at a higher level go into their H1 group (`references/writing-rules.md`).

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Tester Testcase"
+  short_description: "Write blackbox checklist/test case .xlsx from SRS/API spec and audit coverage."
+policy:
+  allow_implicit_invocation: false

@@ -11,7 +11,7 @@ Plugin Claude Code gồm **4 skill vai Tester (blackbox)**, dùng chung được
 | `tester-evidence` | "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "lưu bằng chứng lỗi API" | Web: ảnh lỗi có khung đỏ + ghi chú đỏ; API: file request + response (che thông tin xác thực). Đặt tên theo Testcase_ID, lưu vào `Screenshots/<Tên menu hoặc nhóm API>/`, đường dẫn ghi vào batch bug. |
 | `tester-report` | "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "nghiệm thu" | Sinh báo cáo Markdown từ checklist đã chạy: thống kê theo sheet và độ ưu tiên, bảng lỗi kèm bằng chứng, case cần xác nhận, case chưa test, trạng thái bug theo batch, kết luận nghiệm thu. |
 
-Luồng: `tester-testcase` (từ SRS, sau Gate 1) → `tester-run` từng feature PM đánh dấu `ready` (gọi `tester-evidence` khi Fail) → batch bug → PM → dev (`dev-bugfix`) → batch fix → `tester-run retest fix-NN` → lặp tới hết bug `block` → `tester-report` (Gate 2). Bàn giao luôn qua PM (`pm-orchestrate` của howls-pm); định dạng batch ở `shared/conventions.md` mục 5 (cột `Source` = `jira:<KEY>` khi bug đến từ ticket Jira). Cột "Mã bug" trong checklist do tester tự điền tay sau khi log bug ở hệ thống quản lý lỗi của dự án.
+Luồng: `tester-testcase` (từ SRS, sau Gate 1; mức `happy` chạy fast-path không nạp thư viện case nặng) → `tester-run` từng feature PM đánh dấu `ready` (gọi `tester-evidence` khi Fail) → batch bug → PM → dev (`dev-bugfix`) → batch fix → `tester-run retest fix-NN` → lặp tới hết bug `block` → `tester-report` (Gate 2). `tester-testcase`, `tester-evidence` và `tester-report` đặt `disable-model-invocation: true` để giảm tải context thường trực. Bàn giao luôn qua PM (`pm-orchestrate` của howls-pm); định dạng batch ở `shared/conventions.md` mục 5 (cột `Source` = `jira:<KEY>` khi bug đến từ ticket Jira). Cột "Mã bug" trong checklist do tester tự điền tay sau khi log bug ở hệ thống quản lý lỗi của dự án.
 
 Project override: có `.claude/skills/<skill>-x-*/SKILL.md` trong dự án thì skill đọc trước, luật trong đó thắng (quy tắc đặt tên: `pm-evolve` của howls-pm).
 
@@ -53,7 +53,7 @@ Cài global (bản gốc `~/.agents/skills`, symlink sang `~/.claude/skills`, `~
 npx skills add https://github.com/howls-skills/howls-tester.git -a claude-code -a codex -a antigravity-cli -y -g
 ```
 
-agy global: agy không đọc `~/.gemini/antigravity-cli/skills`; tạo một lần (thư mục config dùng chung cho mọi account hag):
+agy global: agy không đọc `~/.gemini/antigravity-cli/skills`; tạo một lần (thư mục config dùng chung cho mọi account `howl agy`):
 
 ```bash
 printf '{"entries":[{"path":"%s/.agents/skills"}]}\n' "$HOME" > ~/.gemini/config/skills.json

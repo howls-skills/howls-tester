@@ -1,6 +1,7 @@
 ---
 name: tester-evidence
-description: 'Tester role: saves bug evidence during blackbox testing: a web screenshot with a red box and red note on the failing area, or an API request + response file, named after the failing Testcase_ID. Use when a case fails or still fails on retest, or for "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "lưu bằng chứng lỗi API", "lưu response lỗi". Not for: root-cause diagnosis (dev-bugfix), post-deploy incidents (devops-monitor).'
+description: 'Save red-boxed web bug screenshots or redacted API request/response evidence named by Testcase_ID.'
+disable-model-invocation: true
 ---
 
 # Bug evidence: red-boxed screenshot (web) / request + response (API)

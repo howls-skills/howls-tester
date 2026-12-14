@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 import openpyxl
 
@@ -53,6 +54,10 @@ def run(script, *args, ok=True, cwd=None):
 
 QA = {"chuc_nang": "Danh mục > Xem danh sách", "cau_hoi": "Sắp xếp theo tiêu chí nào?",
       "he_thong": "", "de_xuat": "Mới nhất lên đầu", "tra_loi": "Theo đề xuất", "ngay": "01/10/2026", "case": "XDS-1"}
+
+
+def tr(*cells):
+    return "<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
 
 
 def spec(mode, out):
@@ -142,24 +147,30 @@ def main():
     (api / "XDS-2.txt").write_text("## Request\nGET /items\nAuthorization: ***\n", encoding="utf-8")
     report = S / "tester-report/scripts/build_report.py"
     out = run(report, ck, "--config", tmp / "none.json").stdout
-    md_files = sorted(ck.parent.glob("Report_XemDS_*.md"))
+    md_files = sorted(ck.parent.glob("Report_XemDS_*.html"))
     assert len(md_files) == 1, (out, md_files)
     md = md_files[0].read_text(encoding="utf-8")
-    assert "| Xem DS | Xem danh sách | 1 | 2 | 0 | 1 | 0 | 4 | 100.0% | 25.0% |" in md, md
-    assert "| High | 1 | 2 | 0 | 1 | 0 | 4 |" in md, md
-    assert "## 3. Danh sách lỗi (1)" in md and "| 1 | XDS-2 | Không chặn ký tự đặc biệt | Lưu được &lt;&gt; | 1. Nhập &lt;&gt;<br>2. Lưu | Medium |" in md, md
-    assert "Screenshots/Xem danh sách/XDS-2a.png" in md and "XDS-2b.png" in md and "XDS-20.png" not in md
-    assert "Screenshots/API Danh mục/XDS-2.txt" in md
-    assert "## 4. Cần xác nhận (1)" in md and "| 1 | XDS-3 |" in md and "**THIẾU BẰNG CHỨNG**" in md
-    assert "## 5. Case chưa test (0)" in md and "Sheet Note có 3 câu hỏi" in md and "Tester Mẫu" in md
+    assert md.startswith("<!doctype html>") and "{{" not in md and "<title>Báo cáo kết quả kiểm thử: XemDS</title>" in md, md
+    assert '<meta name="howl:checklist" content="ABC_Testlog_Checklist_XemDS.xlsx">' in md and '<pre class="mermaid">' in md, md
+    assert '"Pass" : 1' in md and '"Fail" : 2' in md and '"N/A" : 1' in md, md
+    assert tr("Xem DS", "Xem danh sách", 1, 2, 0, 1, 0, 4, "100.0%", "25.0%") in md, md
+    assert tr("High", 1, 2, 0, 1, 0, 4) in md, md
+    assert "<h2>3. Danh sách lỗi (1)</h2>" in md and tr(1, "XDS-2", "Không chặn ký tự đặc biệt", "Lưu được &lt;&gt;",
+                                                        "1. Nhập &lt;&gt;<br>2. Lưu", "Medium")[:-5] in md, md
+    img = quote("Screenshots/Xem danh sách/XDS-2a.png")
+    assert f'<img src="{img}"' in md and "<figcaption>XDS-2: Không chặn ký tự đặc biệt" in md, md
+    assert "XDS-2b.png" in md and "XDS-20.png" not in md
+    assert f'<a href="{quote("Screenshots/API Danh mục/XDS-2.txt")}">' in md and 'src="Screenshots/API' not in md
+    assert "<h2>4. Cần xác nhận (1)</h2>" in md and tr(1, "XDS-3")[:-5] in md and "THIẾU BẰNG CHỨNG" in md
+    assert "<h2>5. Case chưa test (0)</h2>" in md and "Sheet Note có 3 câu hỏi" in md and "Tester Mẫu" in md
     run(report, ck, "--config", tmp / "none.json")
-    assert len(list(ck.parent.glob("Report_XemDS_*_v2.md"))) == 1   # không ghi đè
+    assert len(list(ck.parent.glob("Report_XemDS_*_v2.html"))) == 1   # không ghi đè
     wb = openpyxl.load_workbook(ck)
     wb["Xem DS"]["M12"] = "Blocked"                # giá trị lạ → Untested + cảnh báo
     wb.save(ck)
-    p = run(report, ck, "--config", tmp / "none.json", "--out", tmp / "r2.md")
-    md2 = (tmp / "r2.md").read_text(encoding="utf-8")
-    assert "| Xem DS | Xem danh sách | 0 | 2 | 1 | 1 | 0 | 4 |" in md2 and "XDS-1 (Blocked)" in md2 and "XDS-1 (Blocked)" in p.stderr, md2
+    p = run(report, ck, "--config", tmp / "none.json", "--out", tmp / "r2.html")
+    md2 = (tmp / "r2.html").read_text(encoding="utf-8")
+    assert tr("Xem DS", "Xem danh sách", 0, 2, 1, 1, 0, 4)[:-5] in md2 and "XDS-1 (Blocked)" in md2 and "XDS-1 (Blocked)" in p.stderr, md2
     if "-v" in sys.argv:
         print(md)
     print("ok  build_report")
@@ -221,8 +232,9 @@ def main():
     run(gkq, ck2, "Xem DS", "XDS-2", "--lan", "2", "--ket-qua", "Pass", "--nguoi-test", "Tester Mẫu")
     run(rp, "fix-01", "--apply", "--set", "XDS-2=verified", cwd=proj)
     assert "| verified |" in (proj / ".howl/tester/batches/bug-01.md").read_text(encoding="utf-8")
-    p = run(report, ck2, "--config", tmp / "none.json", "--out", tmp / "r3.md", "--batches", proj / ".howl/tester/batches")
+    p = run(report, ck2, "--config", tmp / "none.json", "--out", tmp / "r3.html", "--batches", proj / ".howl/tester/batches")
     assert "KẾT LUẬN: Không đạt" in p.stdout, p.stdout       # còn case High chưa test
+    assert '<span class="badge fail">Không đạt</span>' in (tmp / "r3.html").read_text(encoding="utf-8")
     print("ok  ghi_ket_qua → gom_bug → retest_prep → build_report --batches" + (" (giữ ảnh)" if has_img else ""))
 
     shutil.rmtree(tmp)

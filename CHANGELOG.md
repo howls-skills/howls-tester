@@ -4,6 +4,15 @@ Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semant
 
 ## [Unreleased]
 
+## [7.0.0] - 2026-12-15
+
+### Changed
+
+- **BREAKING:** `tester-report` xuất báo cáo HTML thay cho Markdown, tên mặc định `Report_{feature}_{date}.html` (`report_name` trong `.howls-tester.json` vẫn đổi được). Báo cáo dùng khung HTML chung của howls-lib (sáng / tối, mục lục tự sinh), mở đầu bằng đoạn tóm tắt dễ hiểu và nhãn kết luận nghiệm thu (Đạt / Đạt có điều kiện / Không đạt) ngay đầu trang.
+- Báo cáo có biểu đồ tròn Mermaid cho Pass / Fail / N/A / chưa test; ảnh bằng chứng (png, jpg, gif, webp) hiện thẳng trong báo cáo kèm chú thích Testcase_ID và tên lỗi, file bằng chứng khác (mp4, .txt, .json…) vẫn là link; kết luận nghiệm thu ghi thêm vào `<meta name="howl:verdict">` để PM đọc bằng máy.
+- `tester-testcase` đọc SRS / design của BA ở `.howl/ba/srs/<slug>.html`, `.howl/ba/design/<slug>.html`; file `.md` của run cũ vẫn đọc được.
+- Cần howls-lib bản có `assets/doc-shell.html`; thiếu thì `build_report.py` dừng với mã thoát 2.
+
 ## [6.1.0] - 2026-12-14
 
 ### Added

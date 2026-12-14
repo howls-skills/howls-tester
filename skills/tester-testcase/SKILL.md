@@ -11,7 +11,7 @@ argument-hint: write <SRS> [--level happy|normal|carefully] | audit <SRS> <file.
 
 Project override: if `.claude/skills/tester-testcase-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-**Blackbox** (`conventions.md`): sources are the original SRS or the BA's `.howl/ba/srs/<slug>.md` (including its inline `## Technical notes & Test seams` for M/CRUD features), the API spec, BA decisions in the Note sheet, and for DB-check table / column names the Data model of `.howl/ba/design/<slug>.md` when present. Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
+**Blackbox** (`conventions.md`): sources are the original SRS or the BA's `.howl/ba/srs/<slug>.html` (or a legacy `.md` of an older run; including its inline `## Technical notes & Test seams` for M/CRUD features), the API spec, BA decisions in the Note sheet, and for DB-check table / column names the Data model of `.howl/ba/design/<slug>.html` (or legacy `.md`) when present. Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
 
 **App type** per `app_types` in the config: `web` → write per screen / control (§ 1–3b); `api` → write per endpoint (§ 3c); a project with both → web sheets and API sheets in one file or separate files, ask the user if unclear. The common rules (Note, writing rules, DB checks, priority, building the file) apply to both.
 
@@ -59,7 +59,7 @@ Load reference files **progressively by test level** (never preload unused libra
    precondition, user role, access menu; the field table (name, control type, length, default value, required, constraints); every message / toast / popup (copied **verbatim**); the status flow (Nháp → Chờ duyệt → …) and actions allowed in each status; impact on other screens / functions, processing history, permissions.
 4. List the SRS points that are **ambiguous or contradictory** (e.g. a rule exists but the button is not shown) → "Câu hỏi cho BA" list, **never guess**. If a BA decision exists (in the Note sheet of the checklist, or the user says so), apply it.
    Format: the 5-column question table of `references/note-qa.md` (load it). Answered questions go to the Note sheet (§ 1b).
-5. Priority: **BA decision (Note) > SRS > BA design**. DB tables / columns and endpoints the SRS does not give come from the BA design (`.howl/ba/design/<slug>.md`, Data model / API contract), noted as source "theo design"; not in the design either → write `<bảng>.<cột>` and add it to the "Cần hỏi BA" list. Expected results always follow the SRS, never the running system.
+5. Priority: **BA decision (Note) > SRS > BA design**. DB tables / columns and endpoints the SRS does not give come from the BA design (`.howl/ba/design/<slug>.html`, Data model / API contract), noted as source "theo design"; not in the design either → write `<bảng>.<cột>` and add it to the "Cần hỏi BA" list. Expected results always follow the SRS, never the running system.
 
 ## 1b. Record questions – answers in the Note sheet (mandatory)
 

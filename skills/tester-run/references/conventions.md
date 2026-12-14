@@ -26,7 +26,7 @@ Placed in the project's **working directory** = the project root: the git top le
 | `browser` | no | Browser driver for web tests: `orca` (default) or `playwright`. Order: the PM brief's `Browser:` line, then this key, then `orca`; Playwright is used only when one of the first two names it. The chosen driver is unreachable or fails (Orca: `orca status --json` → `.result.runtime.reachable` is not `true`; CLI: `orca` on PATH, else `/Applications/Orca.app/Contents/Resources/bin/orca`) → never switch driver yourself: under a brief `STATUS: BLOCKED — browser <driver>: <error>`; standalone, ask the user once and write this key | tester-run, tester-evidence |
 | `auth_state` | no | Playwright only, optional: storage-state file to save the web login as well (the persistent project profile already keeps it) (e.g. `.auth/state.json`); add it to `.gitignore` | tester-run |
 | `tmp_dir` | no | Temp-file folder (JS scripts run through `browser_run_code_unsafe`…), default `.playwright-mcp/tmp` | tester-run, tester-evidence |
-| `report_name` | no | Report name pattern, default `Report_{feature}_{date}.md` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | tester-report |
+| `report_name` | no | Report name pattern, default `Report_{feature}_{date}.html` (`{feature}` = TenChucNang, `{date}` = yyyymmdd) | tester-report |
 
 Example (illustrative values, replace with the project's):
 
@@ -49,7 +49,7 @@ Example (illustrative values, replace with the project's):
   "browser": "orca",
   "auth_state": ".auth/state.json",
   "tmp_dir": ".playwright-mcp/tmp",
-  "report_name": "Report_{feature}_{date}.md"
+  "report_name": "Report_{feature}_{date}.html"
 }
 ```
 

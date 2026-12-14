@@ -4,6 +4,8 @@ Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semant
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-14
+
 ### Added
 
 - `tester-run`: `scripts/ghi_ket_qua.py` ghi Pass/Fail/N/A + ghi chú / cột lỗi theo tiêu đề cột, sửa XML giữ ảnh, `.bak`, chặn file đang mở, cưỡng chế luật (Pass không ghi chú, Fail/N/A phải có ghi chú); `scripts/gom_bug.py` in bug batch kế tiếp từ case Fail chưa vào batch (bỏ `Cần xác nhận:`, `--apply` mới ghi); `scripts/retest_prep.py fix-NN` in danh sách retest + cột Lần kế tiếp, ghi Status `fixed` / `wontdo` / `verified` / `reopened`.

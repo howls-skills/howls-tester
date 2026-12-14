@@ -2,6 +2,21 @@
 
 Format theo [Keep a Changelog](https://keepachangelog.com), version theo [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `tester-run`: `scripts/ghi_ket_qua.py` ghi Pass/Fail/N/A + ghi chú / cột lỗi theo tiêu đề cột, sửa XML giữ ảnh, `.bak`, chặn file đang mở, cưỡng chế luật (Pass không ghi chú, Fail/N/A phải có ghi chú); `scripts/gom_bug.py` in bug batch kế tiếp từ case Fail chưa vào batch (bỏ `Cần xác nhận:`, `--apply` mới ghi); `scripts/retest_prep.py fix-NN` in danh sách retest + cột Lần kế tiếp, ghi Status `fixed` / `wontdo` / `verified` / `reopened`.
+- `tester-report`: `build_report.py --batches .howl/tester/batches` thêm mục trạng thái bug theo batch và **Kết luận nghiệm thu** (Đạt / Đạt có điều kiện / Không đạt) tự động.
+- `tester-evidence`: `scripts/api_evidence.py` ghi file bằng chứng API từ đầu ra `curl -i`, tự che Authorization / Cookie / khoá / token / JWT, bỏ Set-Cookie, rút gọn body > 200 dòng.
+- Mọi script mới có `--self-check`; `tests/smoke_test.py` chạy chúng và luồng ghi kết quả → gom bug → retest → báo cáo trên template thật (kiểm giữ ảnh).
+
+### Changed
+
+- **Phụ thuộc skill `howls-lib`** (cài cạnh các skill hoặc biến `HOWLS_LIB`): `testcase_id.py` (4 bản trùng), phần sửa XML của `ghi_note.py` (`xlsx_xml.py`), đọc bảng batch (`batch_table.py`), kiểm `.howls-tester.json` (`tester_config.py check`) chuyển sang đó. Lệnh tra ID: `<SKILL_DIR>/../howls-lib/scripts/testcase_id.py`.
+- `conventions.md` còn một bản ở `tester-run/references/` (bỏ `shared/conventions.md` và 3 bản chép); `ghi_note.py` còn một bản ở `tester-testcase` (tester-run gọi sang).
+- `tester-run` SKILL.md 85 → 60 dòng, `tester-evidence` 103 → 89 dòng: bước tất định thay bằng lệnh gọi script.
+
 ## [6.0.0] - 2026-12-04
 
 ### Added

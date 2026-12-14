@@ -7,11 +7,11 @@ argument-hint: write <SRS> [--level happy|normal|carefully] | audit <SRS> <file.
 
 # Write a checklist / test case from the SRS
 
-`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/`, `assets/` are relative to it. The skill is self-contained, no plugin folder needed.
+`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/`, `assets/` are relative to it. Shared conventions: `<SKILL_DIR>/../tester-run/references/conventions.md` (below: `conventions.md`); `ghi_note.py` and Testcase_ID lookup need the skill **howls-lib** next to it.
 
 Project override: if `.claude/skills/tester-testcase-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-**Blackbox** (`references/conventions.md`): sources are the original SRS or the BA's `.howl/ba/srs/<slug>.md` (including its inline `## Technical notes & Test seams` for M/CRUD features), the API spec, BA decisions in the Note sheet, and for DB-check table / column names the Data model of `.howl/ba/design/<slug>.md` when present. Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
+**Blackbox** (`conventions.md`): sources are the original SRS or the BA's `.howl/ba/srs/<slug>.md` (including its inline `## Technical notes & Test seams` for M/CRUD features), the API spec, BA decisions in the Note sheet, and for DB-check table / column names the Data model of `.howl/ba/design/<slug>.md` when present. Missing information → ask (through the PM when `pm-orchestrate` runs: SRS gaps → BA), never guess.
 
 **App type** per `app_types` in the config: `web` → write per screen / control (§ 1–3b); `api` → write per endpoint (§ 3c); a project with both → web sheets and API sheets in one file or separate files, ask the user if unclear. The common rules (Note, writing rules, DB checks, priority, building the file) apply to both.
 
@@ -31,7 +31,7 @@ SRS analysis, sheet split, per-control layout, business logic, case sets, DB che
 
 Goal: from the SRS, produce `<testlog_dir>/<business-group>/` + the file name of § 0 (`Checklist_` or `TestCase_`), exactly the way a tester writes it by hand (layout, wording, standard case sets, priorities), but **complete per the SRS, without duplicates, with verifiable expected results**.
 
-Project config (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, and when present `level`, `db`, `api.spec`) is read from `.howls-tester.json` in the working folder; missing → ask once, then write the file. Schema: `references/conventions.md` § 1.
+Project config (`project`, `file_prefix`, `testlog_dir`, `tester`, `app_types`, and when present `level`, `db`, `api.spec`) is read from `.howls-tester.json` in the working folder; missing → ask once, then write the file. Schema: `conventions.md` § 1.
 
 Load reference files **progressively by test level** (never preload unused libraries):
 - **`happy` (fast-path)**: load **only** `references/build-xlsx.md` (skip `references/bo-case-chuan.md`, `references/test-common.md`, and `references/writing-rules.md` unless editing existing cases). Write directly from SRS `## Acceptance`, `## Interfaces` (screens / endpoints) and DB table names: 1 `Check giao diện` per screen + 1 valid-data success case per control/action/endpoint/allowed status transition + 1 DB check per write operation + 1 main end-to-end flow per process.

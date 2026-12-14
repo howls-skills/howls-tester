@@ -6,80 +6,55 @@ argument-hint: run <file.xlsx> [<sheet>] | retest <fix-NN>
 
 # Run tests from a checklist / test case
 
-`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/`, `assets/` are relative to it. The skill is self-contained and needs no plugin folder.
+`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/` are relative to it. Needs the skill **howls-lib** installed next to it (`<SKILL_DIR>/../howls-lib/scripts/`, shared modules; scripts stop with exit 2 when it is missing). `<LIB>` below = `<SKILL_DIR>/../howls-lib/scripts`.
 
 Project override: if `.claude/skills/tester-run-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
-Execute each case of the checklist/test case file on the running application (web/API), compare with the **SRS (the standard)** + BA decisions, and write the result into the file right after each case. Blackbox (`references/conventions.md`): never guess the cause of a bug; record only actions, expected, actual, evidence.
-
-In a `pm-orchestrate` run: test only features the PM marked `ready` (deployed to the test environment); when several modules run in parallel, one checklist file per pane, never a shared file.
-
-Project config (`app_types`, `testlog_dir`, `tester`, `tmp_dir`; web: `site_url`, `browser`, `auth_state`; API: `api`; DB checks: `db`) comes from `.howls-tester.json` in the working directory; missing → ask once, then write the file. Schema and shared rules: `references/conventions.md`.
+Execute each case of the checklist/test case file on the running application (web/API), compare with the **SRS (the standard)** + BA decisions, and write the result into the file right after each case. Blackbox (`references/conventions.md`): never guess the cause of a bug; record only actions, expected, actual, evidence. In a `pm-orchestrate` run: test only features the PM marked `ready`; one checklist file per pane, never a shared file.
 
 ## 1. Prepare
 
-1. Identify: the checklist/test case file, the sheet to test, the matching SRS (and the API spec for API tests), the site menu (web). Ask the user for anything missing.
-2. Read the SRS section of the screen under test (length limits, messages, business rules) and the BA decisions already in the file's `Note` sheet (or given by the user).
-3. **Match the checklist against the SRS before running**: list checklist cases the SRS **does not describe**, then look them up in the `Note` sheet (§ 3). Cases Note does not cover either → ask the user in one batch before testing, not one by one during the run.
-4. Web: open the browser with the driver chosen per `references/conventions.md` § 3 (Orca § 3a by default; Playwright § 3b only when the brief or the config names it; a failing driver is never swapped): project profile, viewport / maximize, go to `site_url`; already logged in → skip, login page → log in automatically with `.howl/tester/.env` (missing → ask the user once, then write the file). Login error or OTP / 2FA / captcha → stop, let the user log in by hand, then continue.
-   When the checklist has a second test environment / viewport (e.g. a mobile or device column), set it per § 3a (`orca viewport … --mobile`, `orca set device`) or Playwright's equivalent (`browser_resize`) before running those columns.
-   API: check that `api.base_url` and the environment variable `api.token_env` exist (presence only, never print the value) per `references/conventions.md` § 4.
-5. Create the evidence folder `<testlog_dir>/<business-group>/Screenshots/<Tên menu trên site hoặc nhóm API>/`.
-6. Write to the xlsx per `references/conventions.md` § 2.
+1. `python "<LIB>/tester_config.py" check` (add `--need web|api` for this run). Exit 1 → ask the user once for every listed item, write `.howls-tester.json`, re-run. Schema and shared rules: `references/conventions.md`.
+2. Identify the checklist file, the sheet, the matching SRS (+ API spec), the site menu (web); ask for anything missing. Read the SRS section of the screen and the BA decisions in the file's `Note` sheet (`python "<SKILL_DIR>/../tester-testcase/scripts/ghi_note.py" --doc <file.xlsx>`).
+3. **Match the checklist against the SRS before running**: cases the SRS does not describe → look them up in Note (§ 3); still uncovered → ask the user in one batch before testing.
+4. Web: open the browser with the driver chosen per `references/conventions.md` § 3 (Orca by default, Playwright only when the brief or config names it, a failing driver is never swapped); log in per § 3 **Login** (OTP / 2FA / captcha → the user logs in by hand). A second environment / viewport column → set it per § 3a before running those columns. API: the token comes only from `api.token_env` (§ 4).
+5. Evidence folder: `<testlog_dir>/<business-group>/Screenshots/<Tên menu trên site hoặc nhóm API>/`.
 
 ## 2. Run each case
 
-- Run in sheet order. Testcase_ID: `testcase_id.py` lookup (`references/conventions.md` § 2).
-- The expected result comes from the **SRS/BA**, not from current system behaviour; a mismatch ⇒ the SRS wins (it is a bug).
-- Web case: act in the browser with the driver chosen per `references/conventions.md` § 3.
-- API case: call HTTP per `references/conventions.md` § 4 — `api.tool` when the project chose one, otherwise `curl` (or `python` `urllib.request`); compare HTTP status, headers and body with the expected result. The token comes from the environment variable `api.token_env`; **never print or store** tokens / passwords anywhere.
-- DB check case: query per `db.query_hint` (`SELECT` only); no DB info → ask the user, or leave the result empty and note "Chưa kiểm tra DB".
-- Test data (`TESTCLAUDE` prefix, permission, cleanup): `references/conventions.md` **Test data**.
-- Fail case → save evidence with skill **`tester-evidence`**: web, a screenshot with a red box + red note; API, request + response saved to a `.txt` / `.json` file; file name = Testcase_ID.
+- Sheet order. Testcase_ID: `python "<LIB>/testcase_id.py" <file.xlsx> "<sheet>" [từ khóa | dòng]`; check the row is the case under test.
+- Expected comes from the **SRS/BA**, not current behaviour; a mismatch is a bug.
+- Web: act with the chosen driver (§ 3). API: `api.tool` or `curl` per § 4; compare status, headers, body; **never print or store** tokens / passwords. DB check: `SELECT` per `db.query_hint`; no DB info → ask, or leave empty with note "Chưa kiểm tra DB". Test data: `references/conventions.md` **Test data**.
+- Fail → evidence with skill **`tester-evidence`** (file name = Testcase_ID).
 
 ## 3. Case in the checklist but not in the SRS — NEVER mark N/A on your own
 
-- If a checklist/test case case covers a function/rule the SRS **does not describe** → **never mark it N/A automatically**, and never infer a flow to mark Pass/Fail.
-- **Step 1 — look in the `Note` sheet** of the same checklist/test case file (business notes, BA decisions…). Read the whole sheet, including images/notes if any (read only). Flow found for the case → run it per Note, citing "theo sheet Note" in the note when the case is Fail/N/A.
-- **Step 2 — Note has nothing (or the sheet is empty/missing, or Note is vague/contradicts the SRS)** → **ask the user for the business flow** of that case (in a `pm-orchestrate` run: ask the PM, who forwards to BA). Each question states: sheet + Testcase_ID + case name, screen/function/control, which SRS section/page was checked without finding it, the actual behaviour seen in the application (if already looked at).
-- Leave these results empty until the user answers. After the answer: run the flow the user confirmed; mark N/A only when the **user confirms** the case does not apply.
-- **Step 3 — write question + answer into the `Note` sheet** of the file under test with `python "<SKILL_DIR>/scripts/ghi_note.py" qa.json` (table, rules and `qa.json`: skill `tester-testcase` `references/note-qa.md`); "Case liên quan" = the Testcase_ID asked about. Next runs find it in Step 1 and never re-ask.
+1. Look in the `Note` sheet (whole sheet, images too, read only). Flow found → run it, citing "theo sheet Note" in a Fail/N/A note.
+2. Nothing, vague, or contradicts the SRS → ask the user (under `pm-orchestrate`: the PM, who forwards to BA): sheet + Testcase_ID + case name, screen/control, SRS section checked, behaviour seen. Leave the result empty until answered; N/A only when the **user confirms** it does not apply.
+3. Write question + answer into Note: `python "<SKILL_DIR>/../tester-testcase/scripts/ghi_note.py" qa.json` (table and `qa.json`: `tester-testcase` `references/note-qa.md`; "Case liên quan" = the Testcase_ID). Next runs find it and never re-ask.
 
-## 4. Write results to the file — right after each case
+## 4. Write the result — right after each case
 
-Finish a case, write its result into the file, then move on (never batch until the end of the sheet), so an interrupted session or another pane sees the true progress. How to write: `references/conventions.md` § 2.
-
-| Column | Rule |
-|---|---|
-| Kết quả (Chrome "Lần 1", usually column J; retests go to "Lần 2", "Lần 3") | `Pass` / `Fail` / `N/A` (N/A only when the user confirmed — § 3) |
-| Ghi chú | **Pass: leave empty, no note.** Fail: short actual vs expected (SRS) + evidence file name (Testcase_ID). Not sure it is a bug: start with `Cần xác nhận:`. N/A: the reason the user confirmed. |
-| Tên lỗi / Mô tả lỗi / Các bước thực hiện (bug column group, after "Ghi chú") | Fail only: short bug name; actual vs expected (SRS); numbered steps to reproduce (API: method, URL, body, HTTP status received). Skill `tester-report` builds the bug table from these columns. |
-| Mức độ nghiêm trọng lỗi | Fail: suggest a severity (e.g. Fatal / Medium / Cosmetic) if the user wants; unsure → leave empty. |
-| Người test / Ngày test | `tester` from the config / run date (dd/mm/yyyy), or as the user provides. |
-
-Find columns by **header text** in the header row; never assume positions.
+```
+python "<SKILL_DIR>/scripts/ghi_ket_qua.py" <file.xlsx> "<sheet>" <Testcase_ID> --lan N --ket-qua Pass|Fail|N/A \
+  [--ghi-chu …] [--ten-loi …] [--mo-ta …] [--buoc …] [--muc-do …] [--moi-truong K]
+```
+Never batch until the end of the sheet. The script finds columns by header, edits the XML (images kept), backs up `.bak`, fills Người test (config `tester`) / Ngày test (today), and rejects a note on Pass, Fail / N/A without `--ghi-chu`, bug columns on non-Fail (exit 2). Exit 1 = file open in Excel or case / column not found: fix and re-run.
+- `--lan`: 1 on the first run, the next free "Lần" on retest (`retest_prep.py` prints it). `--moi-truong 2` = the second environment group.
+- Fail: `--ghi-chu` = short actual vs expected (SRS) + evidence file name; `--ten-loi`, `--mo-ta` (`Lỗi: <thực tế> — Mong đợi (SRS): <đúng>`), `--buoc` (numbered; API: method, URL, body, status); `--muc-do` only when sure. Not sure it is a bug → note starts with `Cần xác nhận:`.
+- N/A: `--ghi-chu` = the reason the user confirmed.
 
 ## 5. Gather the bug batch
 
-After a feature / sheet (or when the PM asks) → gather every Fail case not yet in a batch into **one** file `.howl/tester/batches/bug-NN.md` (`NN` = next number, 2 digits), filled per `references/conventions.md` § 5 (severity, status, source). Initial Status `open`.
-
-- One row per Fail case; several cases with the same root cause still get one row each (blackbox, never merge by guessed cause).
-- `Cần xác nhận:` cases do not go into the bug batch: they are SRS questions, report them to the PM (→ BA) with the Testcase_ID.
-- Tell the PM the batch path + bug count per severity; never send it straight to the dev.
+After a feature / sheet (or when the PM asks): `python "<SKILL_DIR>/scripts/gom_bug.py" <file.xlsx> [--slug <feature>] [--source jira:<KEY>]` prints the next `.howl/tester/batches/bug-NN.md` (one row per Fail case not yet in a batch of this checklist; `Cần xác nhận:` cases left out and listed). Review it: cells shown `?` (severity, steps, expected, evidence) need your judgement — severity per `references/conventions.md` § 5 — then re-run with `--apply` and fix the `?` cells in the file. Report the `Cần xác nhận` IDs to the PM (→ BA). Tell the PM the batch path + count per severity; never send it straight to the dev.
 
 ## 6. `retest <fix-NN>`
 
-1. Read `.howl/dev/fixes/fix-NN.md` and the bug batch it answers (`answers:` in the frontmatter, usually `bug-NN.md` with the same number). Before running, set Status `fixed` in the bug batch for every row the fix batch answers as `fixed`.
-   Rows with Status `wontdo` (dev marks not a bug / will not fix, reason in the Root cause column): do not retest, set the bug Status `wontdo`.
-2. Re-run exactly those Testcase_IDs following the steps in the bug batch; write results into the next retest column ("Lần 2", "Lần 3"…) right after each case (§ 4). Level `carefully`: also re-run the High cases of the same H1 group.
-3. Update Status in the bug batch right after each case: Pass → `verified`; still Fail → `reopened`, new evidence with the next letter suffix (`tester-evidence`), the Actual column holds the new result.
-4. Bug rows the fix batch does not list (the dev reported them to the PM instead): keep `open`, tell the PM.
-5. New bugs found during retest → a new bug batch (§ 5), never inserted into the old one.
+1. `python "<SKILL_DIR>/scripts/retest_prep.py" fix-NN --apply`: reads `.howl/dev/fixes/fix-NN.md` and the bug batch it answers, sets Status `fixed` / `wontdo`, prints the cases to re-run (sheet, row, next "Lần", steps), `wontdo` rows with the reason (not retested), rows the fix does not list (stay `open`: tell the PM) and fix rows missing from the batch (tell the PM).
+2. Re-run exactly those cases with the batch steps; write each result with `ghi_ket_qua.py --lan <next>` (§ 4). Level `carefully`: also re-run the High cases of the same H1 group.
+3. Right after each case: `retest_prep.py fix-NN --apply --set <ID>=verified` (Pass) or `=reopened` (still Fail: new evidence with the next letter suffix, Actual = the new result).
+4. New bugs found during retest → a new batch (§ 5), never inserted into the old one.
 
 ## 7. Report after the run
 
-1. Totals: Pass / Fail / N/A / not run (waiting for the user's answer, § 3).
-2. Business questions still open (if any); number of questions – answers written to the Note sheet (§ 3, Step 3).
-3. The bug batch just written (path, `block` / `major` / `minor` counts); for `retest`: counts of `verified` / `reopened` / `wontdo` / still `open`.
-4. Test data left in the application.
-5. Suggest running skill **`tester-report`** to produce the test result report (.md) and the acceptance verdict.
+Totals Pass / Fail / N/A / not run (waiting for answers, § 3); open business questions and Q&A written to Note; the bug batch (path, `block` / `major` / `minor`), for retest `verified` / `reopened` / `wontdo` / still `open`; test data left in the application. Suggest skill **`tester-report`** (`--batches` for the acceptance verdict).

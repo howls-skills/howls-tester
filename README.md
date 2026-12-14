@@ -11,7 +11,7 @@ Plugin Claude Code gồm **4 skill vai Tester (blackbox)**, dùng chung được
 | `tester-evidence` | "chụp ảnh lỗi", "chụp bug", "khoanh đỏ lỗi", "lưu bằng chứng lỗi API" | Web: ảnh lỗi có khung đỏ + ghi chú đỏ; API: file request + response (che thông tin xác thực). Đặt tên theo Testcase_ID, lưu vào `Screenshots/<Tên menu hoặc nhóm API>/`, đường dẫn ghi vào batch bug. |
 | `tester-report` | "tạo báo cáo test", "test report", "báo cáo kết quả kiểm thử", "nghiệm thu" | Sinh báo cáo Markdown từ checklist đã chạy: thống kê theo sheet và độ ưu tiên, bảng lỗi kèm bằng chứng, case cần xác nhận, case chưa test, trạng thái bug theo batch, kết luận nghiệm thu. |
 
-Luồng: `tester-testcase` (từ SRS, sau Gate 1; mức `happy` chạy fast-path không nạp thư viện case nặng) → `tester-run` từng feature PM đánh dấu `ready` (gọi `tester-evidence` khi Fail) → batch bug → PM → dev (`dev-bugfix`) → batch fix → `tester-run retest fix-NN` → lặp tới hết bug `block` → `tester-report` (Gate 2). `tester-testcase`, `tester-evidence` và `tester-report` đặt `disable-model-invocation: true` để giảm tải context thường trực. Bàn giao luôn qua PM (`pm-orchestrate` của howls-pm); định dạng batch ở `shared/conventions.md` mục 5 (cột `Source` = `jira:<KEY>` khi bug đến từ ticket Jira). Cột "Mã bug" trong checklist do tester tự điền tay sau khi log bug ở hệ thống quản lý lỗi của dự án.
+Luồng: `tester-testcase` (từ SRS, sau Gate 1; mức `happy` chạy fast-path không nạp thư viện case nặng) → `tester-run` từng feature PM đánh dấu `ready` (gọi `tester-evidence` khi Fail) → batch bug → PM → dev (`dev-bugfix`) → batch fix → `tester-run retest fix-NN` → lặp tới hết bug `block` → `tester-report` (Gate 2). `tester-testcase`, `tester-evidence` và `tester-report` đặt `disable-model-invocation: true` để giảm tải context thường trực. Bàn giao luôn qua PM (`pm-orchestrate` của howls-pm); định dạng batch ở `skills/tester-run/references/conventions.md` mục 5 (cột `Source` = `jira:<KEY>` khi bug đến từ ticket Jira). Cột "Mã bug" trong checklist do tester tự điền tay sau khi log bug ở hệ thống quản lý lỗi của dự án.
 
 Project override: có `.claude/skills/<skill>-x-*/SKILL.md` trong dự án thì skill đọc trước, luật trong đó thắng (quy tắc đặt tên: `pm-evolve` của howls-pm).
 
@@ -26,6 +26,7 @@ claude plugin install howls-tester@howls-skills
 
 Yêu cầu:
 
+- Skill **howls-lib** cài cạnh các skill (`~/.agents/skills/howls-lib`, hoặc đặt biến `HOWLS_LIB`): chứa module dùng chung `testcase_id.py`, `xlsx_xml.py`, `batch_table.py`, `tester_config.py`; thiếu thì script dừng với mã 2.
 - Python 3 có `openpyxl` (mọi script xlsx) và `Pillow` (chỉ `annotate_image.py`), VD conda base: `conda install openpyxl pillow` hoặc `pip install openpyxl pillow`. Lệnh `python` trong SKILL.md phải trỏ tới Python này; máy không có lệnh `python` thì skill dùng `python3`.
 - Test web (`tester-run`, `tester-evidence`): chọn trình duyệt theo thứ tự dòng `Browser:` trong brief của PM, khoá `browser` trong `.howls-tester.json`, rồi Orca. Playwright chỉ dùng khi brief hoặc khoá đó ghi rõ; driver đã chọn lỗi thì tester dừng và báo, không tự đổi driver.
   - **Orca (mặc định)**: cần app Orca và CLI `orca` (trên PATH hoặc `/Applications/Orca.app/Contents/Resources/bin/orca`); chạy được từ mọi agent CLI (claude, codex, agy) qua shell. Mỗi dự án một profile `howl-<project>` scope `isolated`, tạo một lần; không bao giờ test trên profile `default` (nhập từ Chrome thật của máy). Mỗi tester một tab, không đụng tab khác.
@@ -75,20 +76,20 @@ Tạo `.howls-tester.json` ở thư mục làm việc của dự án (hoặc đ�
 }
 ```
 
-Đủ các khoá và ý nghĩa: [`shared/conventions.md`](shared/conventions.md).
+Đủ các khoá và ý nghĩa: [`skills/tester-run/references/conventions.md`](skills/tester-run/references/conventions.md). Kiểm nhanh: `python ../howls-lib/scripts/tester_config.py check` (từ thư mục skill).
 
 ## Cấu trúc
 
 ```
 .claude-plugin/plugin.json   version nguồn
 skills/<skill>/SKILL.md      4 skill (+ references/, scripts/, assets/)
-shared/conventions.md        schema .howls-tester.json, quy tắc sửa xlsx, trình duyệt (Orca / Playwright), gọi API, batch bug
-shared/testcase_id.py        tính Testcase_ID theo công thức cột A
+skills/tester-run/references/conventions.md  bản duy nhất: schema .howls-tester.json, quy tắc sửa xlsx, trình duyệt, gọi API, batch bug
+shared/_howls_lib.py         nguồn bộ tìm howls-lib (chép vào skill bằng smoke_test.py --sync)
 tests/smoke_test.py          chạy thật các script trên file mẫu
 ```
 
 ## Kiểm thử
 
 ```bash
-python tests/smoke_test.py   # Python 3 có openpyxl + Pillow (VD conda base)
+python tests/smoke_test.py   # Python 3 có openpyxl + Pillow (VD conda base); HOWLS_LIB=<repo howls-lib> nếu không nằm cạnh repo này
 ```

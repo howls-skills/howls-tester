@@ -1,10 +1,11 @@
 """Smoke test howls-tester: chạy các script thật trên file mẫu trong thư mục tạm.
 
-    python tests/smoke_test.py
+    python tests/smoke_test.py            # HOWLS_LIB=<repo howls-lib> nếu howls-lib không nằm cạnh repo này
 
-Cần openpyxl; Pillow tuỳ chọn (bỏ qua bước annotate_image nếu thiếu).
+Cần openpyxl + howls-lib; Pillow tuỳ chọn (bỏ qua bước annotate_image / ảnh trong xlsx nếu thiếu).
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -15,18 +16,22 @@ import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
 S = ROOT / "skills"
-sys.path.insert(0, str(ROOT / "shared"))
+LIB = Path(os.environ.get("HOWLS_LIB") or ROOT.parent / "howls-lib")
+LIB_SCRIPTS = LIB / "scripts" if (LIB / "scripts").is_dir() else LIB
+if not (LIB_SCRIPTS / "testcase_id.py").is_file():
+    sys.exit(f"Không thấy howls-lib ở {LIB}: đặt HOWLS_LIB=<repo howls-lib>.")
+os.environ["HOWLS_LIB"] = str(LIB)
+sys.path.insert(0, str(LIB_SCRIPTS))
 from testcase_id import testcase_ids  # noqa: E402
 
-# Skill tự đủ (cài lẻ vào ~/.agents/skills vẫn chạy): file dùng chung chép vào từng skill.
-# Nguồn sửa ở shared/ (ghi_note.py: tester-testcase), rồi `python tests/smoke_test.py --sync`.
+# Module dùng chung nằm ở howls-lib; chỉ bộ tìm howls-lib chép vào từng skill có script import lib.
+# Nguồn sửa ở shared/_howls_lib.py, rồi `python tests/smoke_test.py --sync`.
 SYNC = {
-    ROOT / "shared/conventions.md": [S / f"{s}/references/conventions.md" for s in
-                                     ("tester-testcase", "tester-run", "tester-evidence", "tester-report")],
-    ROOT / "shared/testcase_id.py": [S / f"{s}/scripts/testcase_id.py" for s in
-                                     ("tester-testcase", "tester-run", "tester-evidence", "tester-report")],
-    S / "tester-testcase/scripts/ghi_note.py": [S / "tester-run/scripts/ghi_note.py"],
+    ROOT / "shared/_howls_lib.py": [S / f"{s}/scripts/_howls_lib.py" for s in ("tester-testcase", "tester-run", "tester-report")],
 }
+SELF_CHECK = [S / "tester-run/scripts/ghi_ket_qua.py", S / "tester-run/scripts/gom_bug.py", S / "tester-run/scripts/retest_prep.py",
+              S / "tester-report/scripts/build_report.py", S / "tester-evidence/scripts/api_evidence.py",
+              *(LIB_SCRIPTS / n for n in ("testcase_id.py", "xlsx_xml.py", "batch_table.py", "tester_config.py"))]
 
 
 def check_sync(fix=False):
@@ -39,8 +44,8 @@ def check_sync(fix=False):
     print("ok  bản chép trong skill khớp nguồn")
 
 
-def run(script, *args, ok=True):
-    p = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
+def run(script, *args, ok=True, cwd=None):
+    p = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8", cwd=cwd)
     if ok:
         assert p.returncode == 0, f"{script.name} lỗi:\n{p.stdout}\n{p.stderr}"
     return p
@@ -169,6 +174,56 @@ def main():
         run(S / "tester-evidence/scripts/annotate_image.py", tmp / "in.png", tmp / "out.png", "--mark", "10,10,100,30|Lỗi: thử")
         assert Image.open(tmp / "out.png").getpixel((10 - 6, 30)) != (255, 255, 255)
         print("ok  annotate_image")
+
+    # 7. --self-check của mọi script mới (skill + howls-lib)
+    for script in SELF_CHECK:
+        assert "SELF-CHECK OK" in run(script, "--self-check").stdout, script
+    print(f"ok  --self-check ({len(SELF_CHECK)} script)")
+
+    # 8. luồng thật trên template: ghi kết quả (giữ ảnh) → gom bug → retest → báo cáo kết luận
+    proj = tmp / "proj"
+    ck2 = proj / "Nhom" / "ABC_Testlog_Checklist_XemDS.xlsx"
+    (tmp / "spec2.json").write_text(json.dumps(spec("checklist", ck2), ensure_ascii=False), encoding="utf-8")
+    run(build, tmp / "spec2.json")
+    try:
+        from PIL import Image
+        from openpyxl.drawing.image import Image as XlImage
+    except ImportError:
+        has_img = False
+    else:
+        Image.new("RGB", (40, 20), "red").save(tmp / "ui.png")
+        wb = openpyxl.load_workbook(ck2)
+        wb["Giao diện"].add_image(XlImage(str(tmp / "ui.png")), "B2")
+        wb.save(ck2)                                    # file vừa sinh, chưa có ảnh: openpyxl được phép lưu
+        has_img = True
+    gkq = S / "tester-run/scripts/ghi_ket_qua.py"
+    run(gkq, ck2, "Xem DS", "XDS-1", "--lan", "1", "--ket-qua", "Pass", "--nguoi-test", "Tester Mẫu")
+    run(gkq, ck2, "Xem DS", "XDS-2", "--lan", "1", "--ket-qua", "Fail", "--ghi-chu", "Lỗi: lưu được — Mong đợi (SRS): chặn. XDS-2.png",
+        "--ten-loi", "Không chặn ký tự đặc biệt", "--mo-ta", "Lỗi: lưu được — Mong đợi (SRS): chặn", "--buoc", "1. Nhập <>\n2. Lưu",
+        "--muc-do", "Medium", "--nguoi-test", "Tester Mẫu")
+    import zipfile
+    with zipfile.ZipFile(ck2) as z:
+        assert not has_img or any(n.startswith("xl/media/") for n in z.namelist()), z.namelist()
+    ws = openpyxl.load_workbook(ck2)["Xem DS"]
+    assert (ws["J12"].value, ws["J14"].value, ws["V14"].value, ws["H14"].value) == ("Pass", "Fail", "Không chặn ký tự đặc biệt", "Medium")
+    shots = ck2.parent / "Screenshots" / "Xem danh sách"
+    shots.mkdir(parents=True)
+    (shots / "XDS-2.png").write_bytes(b"x")
+    rel = ck2.relative_to(proj)
+    out = run(S / "tester-run/scripts/gom_bug.py", rel, "--apply", cwd=proj).stdout
+    batch = (proj / ".howl/tester/batches/bug-01.md").read_text(encoding="utf-8")
+    assert "| XDS-2 | major | Không chặn ký tự đặc biệt | 1. Nhập <><br>2. Lưu | chặn | lưu được |" in batch and "major 1" in out, batch
+    (proj / ".howl/dev/fixes").mkdir(parents=True)
+    (proj / ".howl/dev/fixes/fix-01.md").write_text("---\nanswers: bug-01\n---\n| Testcase_ID | Root cause | Fix (files) | "
+                                                    "Regression unit test | Status |\n|---|---|---|---|---|\n| XDS-2 | r | a | t | fixed |\n", encoding="utf-8")
+    rp = S / "tester-run/scripts/retest_prep.py"
+    assert "- XDS-2 | sheet Xem DS | dòng 14 | lần 2 |" in run(rp, "fix-01", "--apply", cwd=proj).stdout
+    run(gkq, ck2, "Xem DS", "XDS-2", "--lan", "2", "--ket-qua", "Pass", "--nguoi-test", "Tester Mẫu")
+    run(rp, "fix-01", "--apply", "--set", "XDS-2=verified", cwd=proj)
+    assert "| verified |" in (proj / ".howl/tester/batches/bug-01.md").read_text(encoding="utf-8")
+    p = run(report, ck2, "--config", tmp / "none.json", "--out", tmp / "r3.md", "--batches", proj / ".howl/tester/batches")
+    assert "KẾT LUẬN: Không đạt" in p.stdout, p.stdout       # còn case High chưa test
+    print("ok  ghi_ket_qua → gom_bug → retest_prep → build_report --batches" + (" (giữ ảnh)" if has_img else ""))
 
     shutil.rmtree(tmp)
     print("SMOKE TEST PASS")

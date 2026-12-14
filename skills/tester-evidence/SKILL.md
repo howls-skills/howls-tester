@@ -6,13 +6,13 @@ disable-model-invocation: true
 
 # Bug evidence: red-boxed screenshot (web) / request + response (API)
 
-`<SKILL_DIR>` = the folder holding this SKILL.md; `references/`, `scripts/`, `assets/` are relative to it. The skill is self-contained and needs no plugin folder.
+`<SKILL_DIR>` = the folder holding this SKILL.md; `scripts/` is relative to it. Shared conventions: `<SKILL_DIR>/../tester-run/references/conventions.md` (below: `conventions.md`); Testcase_ID lookup needs the skill **howls-lib** next to it.
 
 Project override: if `.claude/skills/tester-evidence-x-*/SKILL.md` exists, read it first; its rules win over this file (naming rules: pm-evolve (howls-pm) references/constitution.md).
 
 Every bug found while testing must have evidence. Web: an image with a **red box** around the failing information + a **red text note** describing the bug, right next to the box. API: a request + response file (§ 3b).
 
-Root folder `testlog_dir` and the browser driver `browser` come from `.howls-tester.json` in the working directory (schema: `references/conventions.md` § 1; driver: § 3).
+Root folder `testlog_dir` and the browser driver `browser` come from `.howls-tester.json` in the working directory (schema: `conventions.md` § 1; driver: § 3).
 
 ## 1. Location and file name
 
@@ -20,7 +20,7 @@ Root folder `testlog_dir` and the browser driver `browser` come from `.howls-tes
 - File name (image or API evidence) = **Testcase_ID** (column A) of the failing case in the sheet under test, **never** BUG-01, BUG-02… E.g. testing sheet "Xem DS", case `XDS-12` fails → `XDS-12.png`.
 - One bug needs several images → add a letter suffix in step order: `XDS-12a.png`, `XDS-12b.png`, `XDS-12c.png` (then no unsuffixed `XDS-12.png`).
 - Keep the ID exactly as shown in the checklist (prefix in cell F2 of the sheet + `-` + number); never turn `-` into `_`.
-- Look the ID up with `testcase_id.py` (`references/conventions.md` § 2), never from the cell.
+- Look the ID up with `python "<SKILL_DIR>/../howls-lib/scripts/testcase_id.py" <file.xlsx> "<sheet>" [từ khóa]` (`conventions.md` § 2), never from the cell.
 - Several cases with the same root cause → each Fail case still gets its own image under its own ID.
 - Always absolute paths, `/` separators.
 
@@ -64,30 +64,16 @@ Coordinates are image pixels (view the image with `Read` to estimate). Output eq
 
 ## 3b. API bug evidence (request + response)
 
-API case Fail → save `<Testcase_ID>.txt` (or `.json`) in the same folder, same naming / `a/b/c` suffix rules as images (e.g. a bug needing 2 requests: `ADH-3a.txt`, `ADH-3b.txt`). Content:
+API case Fail → save the response with `curl -sS -i … > <tmp>/resp.txt` (token from `api.token_env`, never echoed), then:
 
 ```
-# <Testcase_ID> — <Tên case>
-Lỗi: <thực tế> — Mong đợi (SRS): <kết quả đúng>
-Thời điểm: <yyyy-mm-dd hh:mm:ss>
-
-## Request
-<METHOD> <URL đầy đủ>
-<header, trừ xác thực>
-Authorization: ***
-
-<body>
-
-## Response
-HTTP <mã> <mô tả>
-<header (bỏ Set-Cookie)>
-
-<body (JSON format đẹp nếu được)>
+python "<SKILL_DIR>/scripts/api_evidence.py" "<folder>/<Testcase_ID>.txt" --ten "<Tên case>" \
+  --loi "<thực tế>" --mong-doi "<kết quả đúng theo SRS>" --request "<METHOD> <URL đầy đủ>" \
+  [-H "<Header: giá trị>" ...] [--body-file body.json] --response <tmp>/resp.txt
 ```
-
-- Mask every sensitive value with `***`: headers `Authorization`, `Cookie`, `Set-Cookie`, API keys, passwords / tokens in the body or query.
-- `curl -sS -i` gives the status line + headers + body of the response; write the file with the Write tool (never `echo` a token to the screen).
-- Body too large (> ~200 lines): keep the part proving the bug, write `… (rút gọn)`.
+- Same naming / `a/b/c` suffix rules as images (a bug needing 2 requests: `ADH-3a.txt`, `ADH-3b.txt`); an existing file is never overwritten without `--ghi-de` (exit 1).
+- The script writes the § 3b layout (title, `Lỗi: … — Mong đợi (SRS): …`, time, request, last response block), masks with `***` the `Authorization` / `Cookie` / API-key headers, secret query params / JSON or form fields, Bearer / Basic values and JWTs, drops `Set-Cookie`, pretty-prints JSON and cuts bodies over 200 lines (`--max-dong`).
+- `Read` the file back: the lines proving the bug must still be there (cut body → keep the proving part by hand, mark `… (rút gọn)`); no secret left. Delete `<tmp>/resp.txt`.
 
 ## 4. Boxing and note rules
 
@@ -99,5 +85,5 @@ HTTP <mã> <mô tả>
 
 ## 5. After capturing
 
-- Write the evidence file name (= Testcase_ID) into the note of the Fail case (never the Mã Bug column: `references/conventions.md` § 2).
-- The evidence path (several files separated by `, `) goes into the **Evidence path** column of the bug row in batch `.howl/tester/batches/bug-NN.md` (`references/conventions.md` § 5). Skill `tester-report` attaches images / evidence files by Testcase_ID when it builds the report.
+- Write the evidence file name (= Testcase_ID) into the note of the Fail case (never the Mã Bug column: `conventions.md` § 2).
+- The evidence path (several files separated by `, `) goes into the **Evidence path** column of the bug row in batch `.howl/tester/batches/bug-NN.md` (`conventions.md` § 5). Skill `tester-report` attaches images / evidence files by Testcase_ID when it builds the report.

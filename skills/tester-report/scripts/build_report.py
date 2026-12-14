@@ -1,12 +1,18 @@
 """Sinh báo cáo kết quả kiểm thử (Markdown) từ file checklist / test case .xlsx đã chạy test.
 
 Chỉ đọc file .xlsx, không ghi. Cột A (Testcase_ID) và Q (Kết quả hiện tại) là công thức, file sinh
-bằng script không có giá trị cache → Testcase_ID tính lại bằng testcase_id.py (cùng thư mục), kết quả tính lại từ
+bằng script không có giá trị cache → Testcase_ID tính lại bằng testcase_id.py (howls-lib), kết quả tính lại từ
 các cột "Lần 1/2/3" giống công thức cột Q: mỗi môi trường lấy lần test cuối, ưu tiên Fail > N/A > Untested > Pass.
 Giá trị ngoài Pass / Fail / Untested / N/A (VD "Failed", "Blocked") → coi là Untested và liệt kê ở dòng cảnh báo.
 
 Cách dùng:
     python build_report.py <checklist.xlsx> [--out report.md] [--screenshots <thư mục bằng chứng>] [--config .howls-tester.json]
+                           [--batches .howl/tester/batches]
+    python build_report.py --self-check
+
+--batches: đọc mọi bug-NN.md có `checklist:` trùng tên file checklist (+ fix-NN.md cùng số) → mục 7 "Trạng thái bug
+theo batch" và mục 8 "Kết luận nghiệm thu" (Đạt / Đạt có điều kiện / Không đạt — luật ở SKILL.md § 3b).
+Mã thoát: 0 đã tạo báo cáo · 1 file không phải checklist · 2 sai tham số.
 
 Mặc định: bằng chứng (ảnh, .txt/.json request + response API) tìm đệ quy trong <thư mục checklist>/Screenshots/, báo cáo ghi cạnh checklist với tên theo
 "report_name" của config (mặc định Report_{feature}_{date}.md); file đã có → thêm _v2, _v3…
@@ -16,95 +22,20 @@ import datetime
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
+import _howls_lib  # noqa: F401  (thêm howls-lib vào sys.path)
 import openpyxl
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from testcase_id import testcase_ids  # noqa: E402
+from batch_table import NUM, batch_checklists, collect
+from testcase_id import index_media, media_for, norm, read_sheet, sample_checklist
 
 STATUSES = ["Pass", "Fail", "Untested", "N/A", "Chưa test"]
 PRIORITIES = ["High", "Medium", "Low"]
-KNOWN = {"pass", "fail", "untested", "n/a"}
-MEDIA = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".webm", ".txt", ".json"}  # ảnh / video (web), request + response (API)
-
-
-def norm(v):
-    return re.sub(r"\s+", " ", str(v or "")).strip().lower()
-
-
-def last_run(values):
-    """Lần test cuối có giá trị trong một môi trường (Lần 3 > Lần 2 > Lần 1)."""
-    for v in reversed(values):
-        if str(v or "").strip():
-            return str(v).strip()
-    return ""
-
-
-def combine(envs):
-    """Gộp kết quả các môi trường như công thức cột Q; '' = chưa test; giá trị lạ = Untested."""
-    for s in ("Fail", "N/A"):
-        if any(e.lower() == s.lower() for e in envs):
-            return s
-    if any(e and e.lower() != "pass" for e in envs):   # Untested hoặc giá trị lạ
-        return "Untested"
-    return "Pass" if any(envs) else ""
-
-
-def header_map(rows):
-    """Tìm dòng tiêu đề (ô 'Testcase_ID'), trả (dòng, {tiêu đề: [cột 0-based]}, [nhóm cột Lần 1/2/3])."""
-    for i, r in enumerate(rows[:20]):
-        if r and norm(r[0]) == "testcase_id":
-            cols = {}
-            for c, v in enumerate(r):
-                if norm(v):
-                    cols.setdefault(norm(v), []).append(c)
-            sub = rows[i + 1] if i + 1 < len(rows) else ()
-            runs = [c for c, v in enumerate(sub) if re.fullmatch(r"lần \d+", norm(v))]
-            groups = [runs[k:k + 3] for k in range(0, len(runs), 3)]
-            return i, cols, groups
-    return None
-
-
-def col(cols, name, after=None):
-    """Cột có tiêu đề `name`; `after`: lấy lần xuất hiện đầu tiên nằm sau cột đó."""
-    found = cols.get(norm(name), [])
-    if after is not None:
-        found = [c for c in found if c > after]
-    return found[0] if found else None
-
-
-def read_sheet(path, ws, name):
-    rows = [tuple(r) for r in ws.iter_rows(values_only=True)]
-    hdr = header_map(rows)
-    if not hdr:
-        return None
-    _, cols, groups = hdr
-    if not groups:
-        return None
-    get = lambda r, c: (r[c] if c is not None and c < len(r) else None)  # noqa: E731
-    c_name, c_pri, c_sev = col(cols, "Tên Test case"), col(cols, "Độ ưu tiên"), col(cols, "Mức độ nghiêm trọng lỗi")
-    c_note, c_bug = col(cols, "Ghi chú"), col(cols, "Tên lỗi")
-    c_desc = col(cols, "Mô tả lỗi")
-    c_steps = col(cols, "Các bước thực hiện", after=c_bug) if c_bug is not None else None
-    c_tester, c_date = col(cols, "Người test"), col(cols, "Ngày test")
-    cases = []
-    for row_no, tc_id, case_name in testcase_ids(path, name):
-        r = rows[row_no - 1]
-        envs = [last_run([get(r, c) for c in g]) for g in groups]
-        date = get(r, c_date)
-        if isinstance(date, (datetime.date, datetime.datetime)):
-            date = date.strftime("%d/%m/%Y")
-        cases.append(dict(
-            id=tc_id, name=str(case_name or ""), result=combine(envs),
-            unknown=[e for e in envs if e and e.lower() not in KNOWN],
-            priority=str(get(r, c_pri) or "").strip(), severity=str(get(r, c_sev) or "").strip(),
-            note=str(get(r, c_note) or "").strip(), bug=str(get(r, c_bug) or "").strip(),
-            desc=str(get(r, c_desc) or "").strip(), steps=str(get(r, c_steps) or "").strip(),
-            tester=str(get(r, c_tester) or "").strip(), date=str(date or "").strip()))
-    title = rows[1][2] if len(rows) > 1 and len(rows[1]) > 2 and rows[1][2] else name
-    return dict(sheet=name, title=str(title), cases=cases)
+SEVS = ["block", "major", "minor"]
+BATCH_STATUSES = ["open", "fixed", "verified", "reopened", "wontdo"]
 
 
 def note_qa_count(wb):
@@ -122,20 +53,6 @@ def note_qa_count(wb):
         else:
             inside = False
     return count
-
-
-def index_media(root):
-    idx = {}
-    if root and os.path.isdir(root):
-        for p in sorted(Path(root).rglob("*")):
-            if p.is_file() and p.suffix.lower() in MEDIA:
-                idx.setdefault(p.stem, []).append(p)
-    return idx
-
-
-def media_for(idx, tc_id):
-    pat = re.compile(re.escape(tc_id) + r"[a-z]?")
-    return sorted(p for stem, ps in idx.items() if pat.fullmatch(stem) for p in ps)
 
 
 def cell(v):
@@ -156,7 +73,51 @@ def free_path(p):
     return q
 
 
-def build(path, out=None, screenshots=None, config=None):
+def batch_section(batches, xlsx, allc):
+    """Mục 7 + 8 từ bug batch của checklist này. Trả (dòng markdown, kết luận)."""
+    bdir = Path(batches).resolve()
+    mine = {f"bug-{int(NUM.search(f.name).group(1)):02d}" for f in sorted(bdir.glob("bug-*.md"))
+            if xlsx.name in batch_checklists(f.read_text(encoding="utf-8"))}
+    ids = {c["id"] for c in allc}                  # batch ghi nhiều checklist: chỉ lấy dòng của checklist này
+    rows = [r for r in collect(bdir.parents[2]) if r["Batch"] in mine and r["Testcase_ID"] in ids]
+    L = ["", "## 7. Trạng thái bug theo batch", ""]
+    if rows:
+        L += ["| Batch | " + " | ".join(SEVS + BATCH_STATUSES) + " |", "|---|" + "---:|" * (len(SEVS) + len(BATCH_STATUSES))]
+        for b in sorted(mine) + ["**Tổng**"]:
+            rs = [r for r in rows if r["Batch"] == b or b == "**Tổng**"]
+            L.append(f"| {b} | " + " | ".join(str(sum(r["Severity"] == s for r in rs)) for s in SEVS)
+                     + " | " + " | ".join(str(sum(r["Status"] == s for r in rs)) for s in BATCH_STATUSES) + " |")
+    else:
+        L.append(f"Không có bug batch nào ghi `checklist:` là `{xlsx.name}` trong `{bdir}`.")
+    pending = [r for r in rows if r["Status"] not in ("verified", "wontdo")]
+    wont = [r for r in rows if r["Status"] == "wontdo"]
+    L += ["", f"### Bug chưa verified ({len(pending)})", ""]
+    L += (["| Batch | Testcase_ID | Mức độ | Status | Bằng chứng | Source |", "|---|---|---|---|---|---|"]
+          + [f"| {r['Batch']} | {cell(r['Testcase_ID'])} | {cell(r['Severity'])} | {cell(r['Status'])} | {cell(r['Evidence'])} | {cell(r['Source'])} |"
+             for r in pending]) if pending else ["Không có."]
+    L += ["", f"### wontdo — không tính vào kết luận ({len(wont)})", ""]
+    L += (["| Batch | Testcase_ID | Mức độ | Lý do (Root cause) |", "|---|---|---|---|"]
+          + [f"| {r['Batch']} | {cell(r['Testcase_ID'])} | {cell(r['Severity'])} | {cell(r['Root cause']) or '—'} |" for r in wont]) if wont else ["Không có."]
+    block = [r["Testcase_ID"] for r in pending if r["Severity"] == "block"]
+    high = [c["id"] for c in allc if c["priority"].lower() == "high" and c["result"] in ("", "Untested")]
+    other = [r["Testcase_ID"] for r in pending if r["Severity"] != "block"]
+    unbatched = [c["id"] for c in allc if c["result"] == "Fail" and not norm(c["note"]).startswith("cần xác nhận")
+                 and c["id"] not in {r["Testcase_ID"] for r in rows}]
+    verdict = "Không đạt" if block or high else "Đạt có điều kiện" if other else "Đạt"
+    L += ["", "## 8. Kết luận nghiệm thu", "", f"**{verdict}**", ""]
+    if block:
+        L.append(f"- Bug `block` chưa verified: {', '.join(block)}")
+    if high:
+        L.append(f"- Case High chưa test: {', '.join(high)}")
+    if other:
+        L.append(f"- Bug `major` / `minor` chưa verified (người dùng chấp nhận hoặc trả về sửa): {', '.join(other)}")
+    if unbatched:
+        L.append(f"- Cảnh báo: case Fail chưa vào bug batch nào (chạy gom_bug.py của tester-run): {', '.join(unbatched)}")
+    L += ["", "Căn cứ cho Gate 2 của pm-orchestrate; người dùng quyết định.", ""]
+    return L, verdict
+
+
+def build(path, out=None, screenshots=None, config=None, batches=None):
     path = Path(path).resolve()
     cfg = {}
     if config and Path(config).is_file():
@@ -253,27 +214,79 @@ def build(path, out=None, screenshots=None, config=None):
         L += ["", "**Cảnh báo:** giá trị kết quả không hợp lệ, đã tính là Untested: " + cell(", ".join(odd))]
     L += ["", "## 6. Câu hỏi phân tích tài liệu", "",
           f"Sheet Note có {qa} câu hỏi – trả lời đã ghi.", ""]
+    verdict = None
+    if batches:
+        more, verdict = batch_section(batches, path, allc)
+        L += more
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(L), encoding="utf-8")
-    return out, dict(total=len(allc), bugs=len(bugs), confirm=len(confirm), pending=len(pending), qa=qa, odd=odd)
+    return out, dict(total=len(allc), bugs=len(bugs), confirm=len(confirm), pending=len(pending), qa=qa, odd=odd, verdict=verdict)
 
 
-def main():
+def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("xlsx")
     ap.add_argument("--out")
     ap.add_argument("--screenshots", help="thư mục bằng chứng (ảnh, .txt/.json)")
     ap.add_argument("--config", default=".howls-tester.json")
-    a = ap.parse_args()
-    out, st = build(a.xlsx, a.out, a.screenshots, a.config)
+    ap.add_argument("--batches", help="thư mục .howl/tester/batches → mục trạng thái bug + kết luận nghiệm thu")
+    a = ap.parse_args(argv)
+    if a.batches and Path(a.batches).resolve().parts[-3:] != (".howl", "tester", "batches"):
+        print(f"--batches phải là <gốc dự án>/.howl/tester/batches (fix batch đọc ở .howl/dev/fixes cùng gốc): {a.batches}", file=sys.stderr)
+        return 2
+    out, st = build(a.xlsx, a.out, a.screenshots, a.config, a.batches)
     print(f"Đã tạo {out}: {st['total']} case, {st['bugs']} lỗi, {st['confirm']} cần xác nhận, "
-          f"{st['pending']} chưa test, {st['qa']} câu hỏi – trả lời trong Note")
+          f"{st['pending']} chưa test, {st['qa']} câu hỏi – trả lời trong Note"
+          + (f" — KẾT LUẬN: {st['verdict']}" if st["verdict"] else ""))
     if st["odd"]:
         print("Cảnh báo: giá trị kết quả không hợp lệ, đã tính là Untested: " + ", ".join(st["odd"]), file=sys.stderr)
+    return 0
+
+
+def self_check():
+    root = Path(tempfile.mkdtemp(prefix="build_report-"))
+    ck = sample_checklist(root / "Nhom" / "ABC_Checklist_XemDS.xlsx", ("A", "B", "C"))
+    wb = openpyxl.load_workbook(ck)
+    ws = wb["Xem DS"]
+    ws["J12"], ws["J13"], ws["J14"] = "Pass", "Fail", "Fail"
+    wb.save(ck)
+    bdir = root / ".howl/tester/batches"
+    bdir.mkdir(parents=True)
+    (root / ".howl/dev/fixes").mkdir(parents=True)
+    head = "| Testcase_ID | Severity | Title | Steps | Expected | Actual | Evidence path | Status | Source |\n|---|---|---|---|---|---|---|---|---|\n"
+    (bdir / "bug-01.md").write_text(f"---\nchecklist: x/{ck.name}\n---\n{head}| XDS-2 | major | a | s | e | a | p.png | open | - |\n"
+                                    "| XDS-3 | block | b | s | e | a | q.png | wontdo | - |\n", encoding="utf-8")
+    (bdir / "bug-02.md").write_text(f"---\nchecklist: khac.xlsx\n---\n{head}| XDS-9 | block | z | s | e | a | - | open | - |\n", encoding="utf-8")
+    (root / ".howl/dev/fixes/fix-01.md").write_text("| Testcase_ID | Root cause | Status |\n|---|---|---|\n| XDS-3 | đúng SRS | wontdo |\n", encoding="utf-8")
+    cfg = root / "none.json"
+
+    def verdict():
+        assert main([str(ck), "--config", str(cfg), "--out", str(root / "r.md"), "--batches", str(bdir)]) == 0
+        md = (root / "r.md").read_text(encoding="utf-8")
+        return md, md.split("## 8. Kết luận nghiệm thu")[1].split("**")[1]
+
+    md, v = verdict()
+    assert v == "Đạt có điều kiện" and "| bug-01 | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 1 |" in md and "XDS-9" not in md, md
+    assert "| bug-01 | XDS-3 | block | đúng SRS |" in md, md
+    (bdir / "bug-01.md").write_text((bdir / "bug-01.md").read_text(encoding="utf-8").replace("| open |", "| verified |"), encoding="utf-8")
+    assert verdict()[1] == "Đạt"
+    (bdir / "bug-01.md").write_text((bdir / "bug-01.md").read_text(encoding="utf-8").replace("| wontdo |", "| reopened |"), encoding="utf-8")
+    assert verdict()[1] == "Không đạt"
+    (bdir / "bug-01.md").write_text((bdir / "bug-01.md").read_text(encoding="utf-8").replace("| reopened |", "| verified |"), encoding="utf-8")
+    ws["J12"] = None                                     # case High chưa test → Không đạt
+    wb.save(ck)
+    md, v = verdict()
+    assert v == "Không đạt" and "Case High chưa test: XDS-1" in md, md
+    assert main([str(ck), "--batches", str(root)]) == 2
+    shutil.rmtree(root)
+    print("SELF-CHECK OK: build_report --batches (bảng batch, wontdo kèm lý do, Đạt / Đạt có điều kiện / Không đạt)")
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    main()
+    if sys.argv[1:] == ["--self-check"]:
+        self_check()
+        sys.exit(0)
+    sys.exit(main(sys.argv[1:]))

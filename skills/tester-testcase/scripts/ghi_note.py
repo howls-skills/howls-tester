@@ -27,80 +27,29 @@ trùng ngay trong qa.json thì ghi một lần (lấy bản sau cùng). File đa
 import datetime
 import json
 import math
-import os
 import re
-import shutil
 import sys
-import xml.etree.ElementTree as ET
 import zipfile
 
-NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+import _howls_lib  # noqa: F401  (thêm howls-lib vào sys.path)
+from xlsx_xml import (ROW_RE, append_children as _append_children, attr as _attr, cell as _cell, check_closed,
+                      col_num as _col_num, drawing_last_row as _drawing_last_row, norm as _norm,
+                      read_rows as _read_rows, save_parts, shared_strings as _shared_strings, sheet_part)
+
 TITLE = "CÂU HỎI PHÂN TÍCH TÀI LIỆU – TRẢ LỜI"
 # (khoá trong JSON, tiêu đề cột, độ rộng cột)
 COLS = [("stt", "STT", 6), ("chuc_nang", "Chức năng", 30), ("cau_hoi", "Câu hỏi", 45),
         ("he_thong", "Hệ thống hiện tại", 30), ("de_xuat", "Đề xuất", 30), ("tra_loi", "Trả lời", 45),
         ("ngay", "Ngày trả lời", 14), ("case", "Case liên quan", 18)]
 LETTERS = "ABCDEFGH"
-ROW_RE = re.compile(r"<row\b[^>]*?/>|<row\b[^>]*>.*?</row>", re.S)
-
-
-def _norm(s):
-    return re.sub(r"\s+", " ", str(s or "")).strip().lower()
-
-
-def _col_num(letters):
-    n = 0
-    for ch in letters:
-        n = n * 26 + ord(ch) - 64
-    return n
-
-
-def _attr(tag, name):
-    m = re.search(r'\b%s="([^"]*)"' % re.escape(name), tag)
-    return m.group(1) if m else None
 
 
 def _note_part(z):
     """Đường dẫn file XML của sheet Note trong gói .xlsx."""
-    wbx = z.read("xl/workbook.xml").decode("utf-8")
-    rels = z.read("xl/_rels/workbook.xml.rels").decode("utf-8")
-    for tag in re.findall(r"<sheet\b[^>]*>", wbx):
-        if _norm(_attr(tag, "name")) == "note":
-            rid = _attr(tag, "r:id")
-            for rel in re.findall(r"<Relationship\b[^>]*>", rels):
-                if _attr(rel, "Id") == rid:
-                    target = _attr(rel, "Target")
-                    return target.lstrip("/") if target.startswith("/") else "xl/" + target
-    raise SystemExit("File không có sheet 'Note' (template cố định luôn có sheet này). Hỏi lại người dùng.")
-
-
-def _shared_strings(z):
-    if "xl/sharedStrings.xml" not in z.namelist():
-        return []
-    root = ET.fromstring(z.read("xl/sharedStrings.xml"))
-    return ["".join(t.text or "" for t in si.iter(NS + "t")) for si in root.iter(NS + "si")]
-
-
-def _read_rows(sheet_xml, shared):
-    """{số dòng: {chữ cột: giá trị}} của các ô có nội dung."""
-    rows = {}
-    for row in ET.fromstring(sheet_xml.encode("utf-8")).iter(NS + "row"):
-        cells = {}
-        for c in row.iter(NS + "c"):
-            ref, typ, v = c.get("r", ""), c.get("t"), c.find(NS + "v")
-            if typ == "inlineStr":
-                val = "".join(t.text or "" for t in c.iter(NS + "t"))
-            elif v is None or v.text is None:
-                val = ""
-            elif typ == "s":
-                val = shared[int(v.text)]
-            else:
-                val = v.text
-            if val != "":
-                cells[re.sub(r"\d", "", ref)] = val
-        if cells:
-            rows[int(row.get("r"))] = cells
-    return rows
+    part = sheet_part(z, "Note")
+    if part is None:
+        raise SystemExit("File không có sheet 'Note' (template cố định luôn có sheet này). Hỏi lại người dùng.")
+    return part
 
 
 def _blocks(rows):
@@ -124,42 +73,6 @@ def _entry(cells, row=None):
     return e
 
 
-def _drawing_last_row(z, part):
-    """Dòng cuối cùng bị ảnh che trong sheet (0 nếu sheet không có ảnh)."""
-    rel_path = os.path.dirname(part) + "/_rels/" + os.path.basename(part) + ".rels"
-    if rel_path not in z.namelist():
-        return 0
-    last = 0
-    for rel in re.findall(r"<Relationship\b[^>]*>", z.read(rel_path).decode("utf-8")):
-        if not (_attr(rel, "Type") or "").endswith("/drawing"):
-            continue
-        target = _attr(rel, "Target")
-        path = target.lstrip("/") if target.startswith("/") else os.path.normpath(
-            os.path.join(os.path.dirname(part), target)).replace("\\", "/")
-        if path not in z.namelist():
-            continue
-        dx = z.read(path).decode("utf-8")
-        for anchor in re.findall(r"<xdr:(?:twoCellAnchor|oneCellAnchor)\b.*?</xdr:(?:twoCellAnchor|oneCellAnchor)>", dx, re.S):
-            rws = [int(n) for n in re.findall(r"<xdr:row>(\d+)</xdr:row>", anchor)]
-            cy = re.search(r'<xdr:ext\b[^>]*\bcy="(\d+)"', anchor)
-            extra = math.ceil(int(cy.group(1)) / 190500) if cy and len(rws) == 1 else 0   # 190500 EMU = 1 dòng 15pt
-            if rws:
-                last = max(last, max(rws) + 1 + extra)
-    return last
-
-
-def _append_children(sx, block, child_re, children):
-    """Thêm phần tử con vào <block> của styles.xml, trả về (xml mới, chỉ số của phần tử đầu tiên vừa thêm)."""
-    m = re.search(r"(<%s\b[^>]*>)(.*?)(</%s>)" % (block, block), sx, re.S)
-    if not m:
-        raise SystemExit(f"styles.xml không có <{block}>, không thêm được định dạng.")
-    first = len(re.findall(child_re, m.group(2)))
-    open_tag = m.group(1)
-    if _attr(open_tag, "count") is not None:
-        open_tag = re.sub(r'\bcount="\d+"', 'count="%d"' % (first + len(children)), open_tag)
-    return sx[:m.start()] + open_tag + m.group(2) + "".join(children) + m.group(3) + sx[m.end():], first
-
-
 def _add_styles(sx):
     """Thêm 4 định dạng (tiêu đề bảng, tiêu đề cột, ô chữ, ô canh giữa) vào styles.xml."""
     sx, f = _append_children(sx, "fonts", r"<font[\s>/]", [
@@ -178,19 +91,6 @@ def _add_styles(sx):
         base % (f + 2, 0, b, '<alignment vertical="top" wrapText="1"/>'),
         base % (f + 2, 0, b, '<alignment horizontal="center" vertical="top" wrapText="1"/>')])
     return sx, {"title": x, "head": x + 1, "text": x + 2, "center": x + 3}
-
-
-def _esc(s):
-    s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(s).replace("\r\n", "\n").replace("\r", "\n"))
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def _cell(ref, value, style):
-    if value in ("", None):
-        return f'<c r="{ref}" s="{style}"/>'
-    if isinstance(value, int):
-        return f'<c r="{ref}" s="{style}"><v>{value}</v></c>'
-    return f'<c r="{ref}" s="{style}" t="inlineStr"><is><t xml:space="preserve">{_esc(value)}</t></is></c>'
 
 
 def _height(values):
@@ -255,14 +155,7 @@ def ghi_note(path, qa):
     qa = list({key(q): q for q in qa if _norm(q.get("cau_hoi"))}.values())
     if not qa:
         return 0, 0
-    opened = os.path.exists(os.path.join(os.path.dirname(path), "~$" + os.path.basename(path)))  # file khoá của Excel
-    try:
-        with open(path, "r+b"):
-            pass
-    except PermissionError:
-        opened = True
-    if opened:
-        raise SystemExit(f"Không ghi được {path}: file đang mở trong Excel. Đóng file rồi chạy lại.")
+    check_closed(path)
 
     today = datetime.date.today().strftime("%d/%m/%Y")
     with zipfile.ZipFile(path) as z:
@@ -341,28 +234,11 @@ def ghi_note(path, qa):
     if not blocks:                                  # chỉ đặt độ rộng cột khi tạo bảng lần đầu, sau đó giữ theo người dùng chỉnh
         new_xml = _set_cols(new_xml)
     new_xml = _set_dimension(new_xml, max(raw))
-    ET.fromstring(new_xml.encode("utf-8"))          # XML phải hợp lệ trước khi ghi
-    ET.fromstring(new_sx.encode("utf-8"))
 
     changed = {part: new_xml.encode("utf-8")}
     if new_sx != sx:
         changed["xl/styles.xml"] = new_sx.encode("utf-8")
-    tmp = path + ".tmp_note"
-    try:
-        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
-            for item in zin.infolist():
-                zout.writestr(item, changed.get(item.filename, None) or zin.read(item.filename))
-        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp) as zchk:   # phần còn lại phải giữ nguyên từng byte
-            if zchk.testzip() is not None or zchk.namelist() != zin.namelist():
-                raise SystemExit("File tạm bị lỗi, đã giữ nguyên file gốc.")
-            for item in zin.infolist():
-                if item.filename not in changed and zchk.getinfo(item.filename).CRC != item.CRC:
-                    raise SystemExit(f"Phần {item.filename} bị thay đổi ngoài ý muốn, đã giữ nguyên file gốc.")
-        shutil.copy2(path, path + ".bak")           # sao lưu bản trước khi ghi
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    save_parts(path, changed)                    # kiểm phần còn lại giữ nguyên từng byte, sao lưu .bak
     return n_new, n_upd
 
 

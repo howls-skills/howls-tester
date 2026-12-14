@@ -37,7 +37,8 @@ def scrub(text):
 
 def mask_json(v):
     if isinstance(v, dict):
-        return {k: (MASK if KEY.search(str(k)) and not isinstance(val, (dict, list)) else mask_json(val)) for k, val in v.items()}
+        # khoá nhạy cảm ⇒ che cả giá trị, kể cả object/list lồng bên dưới
+        return {k: (MASK if KEY.search(str(k)) else mask_json(val)) for k, val in v.items()}
     if isinstance(v, list):
         return [mask_json(x) for x in v]
     return v
@@ -50,7 +51,8 @@ def mask_query(q):
 def mask_url(url):
     p = urlsplit(url)
     netloc = re.sub(r"^[^@/]*@", "***@", p.netloc)               # user:pass@host
-    return urlunsplit((p.scheme, netloc, p.path, mask_query(p.query) if p.query else "", p.fragment))
+    frag = mask_query(p.fragment) if "=" in p.fragment else p.fragment  # vd #access_token=… của OAuth implicit
+    return urlunsplit((p.scheme, netloc, p.path, mask_query(p.query) if p.query else "", frag))
 
 
 def mask_headers(lines, drop_set_cookie=False):
